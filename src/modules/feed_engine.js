@@ -113,7 +113,7 @@
   }
   function registerRoot(root) {
     if (!root || root.nodeType !== 1 || !root.isConnected) return;
-    const selector = state.buttons.volume ? SCAN_WITH_VIDEO : INTERACTIVE_SELECTOR;
+    const selector = SCAN_WITH_VIDEO;
     if (root.matches(selector)) handleScanHit(root);
     const list = root.querySelectorAll(selector);
     for (let i = 0; i < list.length; i++) handleScanHit(list[i]);
@@ -123,7 +123,7 @@
   function seedInteractives() {
     if (!state.isActivePage) return;
     setupInteractiveObserver();
-    const list = document.querySelectorAll(state.buttons.volume ? SCAN_WITH_VIDEO : INTERACTIVE_SELECTOR);
+    const list = document.querySelectorAll(SCAN_WITH_VIDEO);
     for (let i = 0; i < list.length; i++) handleScanHit(list[i]);
   }
   function drainRoots() {
@@ -141,7 +141,8 @@
     }
   }
   function maybePrune(t) {
-    if (observedInteractives.size <= CONFIG.MAX_OBSERVED && t - state.lastPruneTime < CONFIG.PRUNE_INTERVAL_MS) return;
+    // 強制遵守時間間隔節流，避免長時運行 observedInteractives 超過門檻時每次 pump() 都全表掃描拖垮主執行緒
+    if (t - state.lastPruneTime < CONFIG.PRUNE_INTERVAL_MS) return;
     state.lastPruneTime = t;
     const io = resources.observers.interactive;
     for (const el of observedInteractives) {
@@ -167,7 +168,6 @@
     for (const v of resources.videos) {
       if (!v.isConnected) resources.videos.delete(v);
     }
-    trimSet(resources.videos, CONFIG.MAX_VIDEO_CACHE);
     trimSet(expandedPostKeys, CONFIG.MAX_EXPANDED_KEYS);
     trimSet(postRoots, CONFIG.MAX_POST_ROOTS);
   }
@@ -202,37 +202,59 @@
     return clicked;
   }
 
+  const guardingVolume = new WeakSet();
   function applyVolumeTo(v) {
+    if (!v || v.tagName !== "VIDEO" || !v.isConnected) return;
     const vol = state.settings.volume;
-    if (v.volume !== vol) v.volume = vol;
+    if (Math.abs(v.volume - vol) > 0.01) {
+      guardingVolume.add(v);
+      try {
+        v.volume = vol;
+      } catch {
+      } finally {
+        guardingVolume.delete(v);
+      }
+    }
   }
   function adoptVideo(v) {
-    if (!state.buttons.volume || !v || !v.isConnected) return;
+    if (!v || v.tagName !== "VIDEO" || !v.isConnected) return;
     resources.videos.add(v);
     if (resources.videos.size > CONFIG.MAX_VIDEO_CACHE) {
       for (const item of resources.videos) {
         if (!item.isConnected) resources.videos.delete(item);
-        if (resources.videos.size <= CONFIG.MAX_VIDEO_CACHE) break;
       }
-      trimSet(resources.videos, CONFIG.MAX_VIDEO_CACHE);
     }
-    applyVolumeTo(v);
+    if (state.buttons.volume) applyVolumeTo(v);
+    if (typeof applySpeedTo === "function" && state.buttons.speed) applySpeedTo(v);
+    if (typeof applyReelLoopPolicyTo === "function" && state.buttons.reelPauseOnEnd) applyReelLoopPolicyTo(v);
   }
   function refreshVideoList() {
-    if (!state.isActivePage || !state.buttons.volume) return;
+    if (!state.isActivePage || !document.body) return;
     const list = document.querySelectorAll("video");
     for (let i = 0; i < list.length; i++) adoptVideo(list[i]);
   }
   function processAllVideos() {
+    if (document.body) {
+      const list = document.querySelectorAll("video");
+      for (let i = 0; i < list.length; i++) {
+        if (list[i].isConnected) {
+          resources.videos.add(list[i]);
+          applyVolumeTo(list[i]);
+        }
+      }
+    }
     for (const v of resources.videos) {
       if (v.isConnected) applyVolumeTo(v);
+      else resources.videos.delete(v);
     }
   }
   function handleVideoPlay(e) {
-    if (!state.isActivePage || !state.buttons.volume) return;
+    if (!state.isActivePage) return;
     const v = e.target;
     if (!v || v.tagName !== "VIDEO") return;
-    adoptVideo(v);
+    if (state.buttons.volume && !guardingVolume.has(v)) {
+      adoptVideo(v);
+    }
   }
   function getLikeButtonId(button) {
     if (!button) return null;
@@ -264,39 +286,66 @@
     }
     return scope.getAttribute("aria-pressed") === "true" || scope.parentElement?.getAttribute("aria-pressed") === "true";
   }
+  const SEE_MORE_MAX_ATTEMPTS = 3;
+  const SEE_MORE_RETRY_GAP_MS = 600;
   function trySeeMore(el) {
     if (!el || !el.isConnected) return false;
-    if (expandedSeeMore.has(el)) return false;
     if (isHashtagLink(el)) return false;
-    if (el.getAttribute("aria-expanded") === "true") return false;
+    if (el.getAttribute("aria-expanded") === "true") {
+      expandedSeeMore.add(el);
+      return false;
+    }
     const root = getPostRoot(el);
-    if (root && expandedRoots.has(root)) return false;
-    const keys = seeLockKeys(el, root);
-    if (!keys.length) return false;
-    for (let i = 0; i < keys.length; i++) {
-      if (expandedPostKeys.has(keys[i])) return false;
-    }
+    if (root && root.hasAttribute("data-ffe-filtered")) return false;
     const t = performance.now();
-    if (root) {
-      const last = seeClickAt.get(root);
-      if (last !== undefined && t - last < CONFIG.SEE_RETRY_MS) return false;
-      seeClickAt.set(root, t);
-      expandedRoots.add(root);
+    let rec = seeAttempts.get(el);
+    if (!rec) {
+      rec = { n: 0, t: -1e9 };
+      seeAttempts.set(el, rec);
     }
-    expandedSeeMore.add(el);
-    for (let i = 0; i < keys.length; i++) expandedPostKeys.add(keys[i]);
-    trimSet(expandedPostKeys, CONFIG.MAX_EXPANDED_KEYS);
+    if (rec.n >= SEE_MORE_MAX_ATTEMPTS) {
+      expandedSeeMore.add(el);
+      return false;
+    }
+    if (t - rec.t < SEE_MORE_RETRY_GAP_MS) return false;
+    rec.n++;
+    rec.t = t;
+    if (rec.n >= SEE_MORE_MAX_ATTEMPTS) {
+      expandedSeeMore.add(el);
+      if (root) expandedRoots.add(root);
+    }
     safeClick(el);
     return true;
   }
+  function collectSeeMoreCandidates() {
+    const out = new Set();
+    if (resources.observers.interactive) {
+      for (const el of visibleSeeMore) {
+        if (el && el.isConnected) out.add(el);
+      }
+    }
+    const queried = cachedQuery("seeMore", CONFIG.SEE_MORE_SELECTOR);
+    for (let i = 0; i < queried.length; i++) {
+      if (queried[i].isConnected) out.add(queried[i]);
+    }
+    // 語義保底掃描：避免 FB 微調混淆 class 導致漏抓「查看更多」
+    const semantic = document.querySelectorAll(
+      '[data-ad-rendering-role="story_message"] [role="button"], div[role="article"] [dir="auto"] [role="button"]',
+    );
+    for (let i = 0; i < semantic.length; i++) {
+      if (semantic[i].isConnected) out.add(semantic[i]);
+    }
+    return out;
+  }
   function expandNextPost() {
-    const list = resources.observers.interactive ? visibleSeeMore : cachedQuery("seeMore", CONFIG.SEE_MORE_SELECTOR);
+    const list = collectSeeMoreCandidates();
     const hasActiveDialog = getActiveFbDialogs().length > 0;
     let n = 0;
     for (const el of list) {
       if (hasActiveDialog && !el.closest('[role="dialog"]')) continue;
       if (!isPostSeeMore(el)) continue;
-      if (isAdRoot(getPostRoot(el))) continue;
+      const root = getPostRoot(el);
+      if (root && (root.hasAttribute("data-ffe-filtered") || isAdRoot(root))) continue;
       if (!trySeeMore(el)) continue;
       if (++n >= CONFIG.EXPAND_BATCH) break;
     }
@@ -441,34 +490,22 @@
     }
     return false;
   }
-  function hideNextAd(t) {
-    if (getActiveFbDialogs().length > 0) return false;
-    for (const root of visiblePosts) {
-      if (!root.isConnected || isHiddenOrInert(root)) continue;
-      if (root.closest('[role="dialog"]')) continue;
-      if (!isAdRoot(root)) continue;
-      const last = adAttempts.get(root);
-      if (last !== undefined && t - last < CONFIG.AD_RETRY_MS) continue;
-      adAttempts.set(root, t);
-      const btn = findHideButton(root);
-      if (!btn) continue;
-      safeClick(btn);
-      return true;
-    }
-    return false;
+  function hideNextAd() {
+    // 方案 A：由 applyExtraContentFilters() 以 0ms CSS 直接隱藏贊助文與推薦貼文，不再模擬點擊 X 按鈕
+    return applyExtraContentFilters() > 0;
   }
   function runCycle() {
     if (!state.isActivePage || document.hidden) return;
     const t = performance.now();
-    if (state.buttons.adHide) {
-      if (visiblePosts.size) state.adPrimed = true;
-      if (hideNextAd(t)) state.lastAdHideAt = t;
+    if (state.buttons.adHide || state.buttons.hideSuggested) {
+      state.adPrimed = true;
+      if (hideNextAd()) state.lastAdHideAt = t;
     }
     if (state.buttons.autoLikePost) likeNextPost(t);
     pump(true);
   }
   function syncCycleTimer(runNow) {
-    const need = state.isActivePage && (state.buttons.autoLikePost || state.buttons.adHide);
+    const need = state.isActivePage && (state.buttons.autoLikePost || state.buttons.adHide || state.buttons.hideSuggested);
     if (need) {
       if (!resources.cycleTimer) resources.cycleTimer = setInterval(runCycle, CONFIG.CYCLE_MS);
       if (runNow) runCycle();
@@ -615,21 +652,18 @@
     applyExtraContentFilters();
     markStoriesReelsBlocks();
     if (state.buttons.sanitizeLinks && document.body) sanitizeLinksInRoot(document.body);
-    if (state.buttons.adHide) {
-      if (visiblePosts.size) state.adPrimed = true;
-      if (t - state.lastAdHideAt >= CONFIG.CYCLE_MS && hideNextAd(t)) state.lastAdHideAt = t;
+    if (state.buttons.adHide || state.buttons.hideSuggested) {
+      state.adPrimed = true;
     }
     resolveUnlikeChecks(t);
     if (!isScrolling(t)) {
       flushPendingLike(t);
       if (state.buttons.allComments) switchToAllComments();
-      if ((state.buttons.postExpand || state.buttons.otherExpand) && (!state.buttons.adHide || state.adPrimed)) {
-        if (state.buttons.postExpand) expandNextPost();
-        if (state.buttons.otherExpand && t >= allCommentsHoldUntil) {
-          expandComments();
-          expandReplies();
-          expandMoreComments();
-        }
+      if (state.buttons.postExpand) expandNextPost();
+      if (state.buttons.otherExpand && t >= allCommentsHoldUntil) {
+        expandComments();
+        expandReplies();
+        expandMoreComments();
       }
     }
     maybePrune(t);

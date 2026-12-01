@@ -185,7 +185,7 @@ class CDPClient {
     return res.result?.value;
   }
   close() {
-    try { this.ws.close(); } catch {}
+    try { this.ws.close(); } catch { }
   }
 }
 
@@ -246,7 +246,7 @@ async function main() {
           targets = await tRes.json();
           if (targets.some((t) => t.type === "page" && t.webSocketDebuggerUrl && t.url.startsWith(fixtureUrl))) break;
         }
-      } catch {}
+      } catch { }
       await sleep(200);
     }
     assert.ok(versionInfo && targets, "Chrome CDP 啟動逾時");
@@ -639,22 +639,184 @@ async function main() {
     assert.ok(w13Result.fgPhotoClicks >= 1, `/photo/ 頁前景相片層之「查看更多留言」應可正常展開，實測 ${w13Result.fgPhotoClicks} 次`);
     console.log(`  [PASS] W13 /photo/ 相片頁背景動態牆防誤點隔離 (bgClicks=${w13Result.bgClicks}, fgPhotoClicks=${w13Result.fgPhotoClicks})`);
 
+    // --- W14 (v2.3.0): 抽屜防自動消失、贊助/推薦獨立0ms過濾、查看更多重試、影片抗覆寫、黑名單路徑 ---
+    const w14Setup = await cdp.eval(`(async () => {
+      // 還原首頁並清除 W13 測試殘留
+      const fgPhoto = document.getElementById("photo-viewer-stage");
+      if (fgPhoto) fgPhoto.remove();
+      const postDlg = document.getElementById("post-comment-dialog");
+      if (postDlg) postDlg.style.display = "none";
+      history.pushState({}, "", "/");
+      await new Promise((r) => setTimeout(r, 120));
+
+      // 1. 抽屜防自動消失：確保 feed 抽屜為開啟狀態後，程式合成點擊外部節點，抽屜不可自動關閉
+      const drawerEl = document.getElementById("ffe-drawer-feed");
+      if (getComputedStyle(drawerEl).display !== "flex") {
+        document.getElementById("ffe-cat-feed").click();
+      }
+      const openBeforeSynthetic = getComputedStyle(drawerEl).display;
+      const outsideProbe = document.getElementById("post-normal");
+      outsideProbe.click();
+      outsideProbe.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      const openAfterSynthetic = getComputedStyle(drawerEl).display;
+
+      // 2. 模擬開久後殘留 Messenger 聊天浮窗 + 拆字混淆贊助文 + 獨立推薦貼文
+      const chatDlg = document.createElement("div");
+      chatDlg.setAttribute("role", "dialog");
+      chatDlg.setAttribute("aria-label", "Messenger 聊天");
+      chatDlg.style.cssText = "position:fixed;right:20px;bottom:0;width:320px;height:360px;";
+      chatDlg.textContent = "聊天視窗";
+      document.body.appendChild(chatDlg);
+
+      const mainFeed = document.getElementById("main-feed");
+      const sponsoredCard = document.createElement("div");
+      sponsoredCard.setAttribute("role", "article");
+      sponsoredCard.setAttribute("aria-posinset", "10");
+      sponsoredCard.id = "post-sponsored-obf";
+      sponsoredCard.innerHTML = '<div><a href="#" role="link"><span>贊</span><span style="display:none">干擾X</span><span>助</span></a></div><div data-ad-rendering-role="story_message">商業廣告內文</div>';
+      mainFeed.appendChild(sponsoredCard);
+
+      const suggestedCard = document.createElement("div");
+      suggestedCard.setAttribute("role", "article");
+      suggestedCard.setAttribute("aria-posinset", "11");
+      suggestedCard.id = "post-suggested-only";
+      suggestedCard.innerHTML = '<div><span dir="auto">為你推薦</span></div><div data-ad-rendering-role="story_message">演算法推薦內容</div>';
+      mainFeed.appendChild(suggestedCard);
+
+      // 僅開啟贊助文開關：贊助文應 0ms 隱藏、推薦貼文與正常貼文不應隱藏
+      const btnAd = document.getElementById("ffe-btn-ad-hide");
+      const btnSug = document.getElementById("ffe-btn-hide-suggested");
+      if (btnAd.style.backgroundColor !== "rgb(125, 157, 139)") btnAd.click();
+      if (btnSug.style.backgroundColor === "rgb(125, 157, 139)") btnSug.click();
+      await new Promise((r) => setTimeout(r, 80));
+      const onlyAdState = {
+        sponsored: getComputedStyle(sponsoredCard).display,
+        suggested: getComputedStyle(suggestedCard).display,
+        normal: getComputedStyle(document.getElementById("post-normal")).display,
+      };
+
+      // 再開啟獨立推薦貼文開關：推薦貼文應立即隱藏
+      btnSug.click();
+      await new Promise((r) => setTimeout(r, 80));
+      const bothState = {
+        sponsored: getComputedStyle(sponsoredCard).display,
+        suggested: getComputedStyle(suggestedCard).display,
+        normal: getComputedStyle(document.getElementById("post-normal")).display,
+      };
+
+      // 3. 自動查看更多：無 id、無 href*="#?"、無舊混淆 class，且首次點擊被 React 吞掉需自動重試成功
+      const seeMoreCard = document.createElement("div");
+      seeMoreCard.setAttribute("role", "article");
+      const storyMsg = document.createElement("div");
+      storyMsg.setAttribute("data-ad-rendering-role", "story_message");
+      const semSeeMore = document.createElement("span");
+      semSeeMore.setAttribute("role", "button");
+      semSeeMore.textContent = "查看更多";
+      window.__semSeeClicks = 0;
+      semSeeMore.addEventListener("click", () => {
+        window.__semSeeClicks++;
+        // 模擬第 1 次點擊被 React 吞掉，第 2 次點擊才展開消失
+        if (window.__semSeeClicks >= 2) {
+          semSeeMore.setAttribute("aria-expanded", "true");
+          semSeeMore.textContent = "已展開全文";
+        }
+      });
+      storyMsg.appendChild(semSeeMore);
+      seeMoreCard.appendChild(storyMsg);
+      mainFeed.appendChild(seeMoreCard);
+      // 觸發兩輪 pump（間隔 > 600ms）驗證自動補點重試
+      await new Promise((r) => setTimeout(r, 150));
+      document.body.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 700));
+      document.body.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 150));
+      const seeMoreExpanded = semSeeMore.getAttribute("aria-expanded") === "true";
+
+      // 4. 影片音量/倍速抗 FB 覆寫守護
+      const guardVideo = document.createElement("video");
+      guardVideo.style.cssText = "width:320px;height:180px;";
+      mainFeed.appendChild(guardVideo);
+      // 確認開啟 volume & speed (設為 1.5x)
+      document.getElementById("ffe-cat-media").click();
+      const btnSpeed = document.getElementById("ffe-btn-speed");
+      if (btnSpeed.style.backgroundColor !== "rgb(125, 157, 139)") btnSpeed.click();
+      // 模擬 FB 播放器偷改回 volume=1.0 與 playbackRate=1.0
+      guardVideo.volume = 1.0;
+      guardVideo.dispatchEvent(new Event("volumechange", { bubbles: false }));
+      guardVideo.playbackRate = 1.0;
+      guardVideo.dispatchEvent(new Event("ratechange", { bubbles: false }));
+      const guardedVol = Number(guardVideo.volume.toFixed(2));
+      const guardedRate = Number(guardVideo.playbackRate.toFixed(2));
+
+      // 5. 黑名單路徑模式：粉專頁維持運作、/messages/ 自動停機隱藏工具列
+      history.pushState({}, "", "/SomePublicFanPage");
+      await new Promise((r) => setTimeout(r, 80));
+      const fanPageDock = getComputedStyle(document.getElementById("ffe-dock")).display;
+      history.pushState({}, "", "/messages/t/999999");
+      await new Promise((r) => setTimeout(r, 80));
+      const messagesDock = getComputedStyle(document.getElementById("ffe-dock")).display;
+      history.pushState({}, "", "/");
+      await new Promise((r) => setTimeout(r, 80));
+      const backHomeDock = getComputedStyle(document.getElementById("ffe-dock")).display;
+
+      // 重新開啟 feed 抽屜，交由外部 CDP 真實滑鼠點擊驗證關閉
+      document.getElementById("ffe-cat-feed").click();
+      const openBeforeTrusted = getComputedStyle(document.getElementById("ffe-drawer-feed")).display;
+
+      return {
+        openBeforeSynthetic,
+        openAfterSynthetic,
+        onlyAdState,
+        bothState,
+        semSeeClicks: window.__semSeeClicks,
+        seeMoreExpanded,
+        guardedVol,
+        guardedRate,
+        fanPageDock,
+        messagesDock,
+        backHomeDock,
+        openBeforeTrusted,
+      };
+    })()`);
+
+    // 透過 CDP Input.dispatchMouseEvent 發送真實 isTrusted=true 滑鼠點擊至頁面右上空白處 (1300, 100)
+    await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 1300, y: 100, button: "left", clickCount: 1 });
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 1300, y: 100, button: "left", clickCount: 1 });
+    await sleep(100);
+    const closedAfterTrusted = await cdp.eval(`getComputedStyle(document.getElementById("ffe-drawer-feed")).display`);
+
+    assert.equal(w14Setup.openBeforeSynthetic, "flex", "開啟抽屜後應為 flex");
+    assert.equal(w14Setup.openAfterSynthetic, "flex", "程式合成外部點擊絕不可讓抽屜自動消失");
+    assert.equal(w14Setup.openBeforeTrusted, "flex", "真實外部點擊前抽屜應為開啟狀態");
+    assert.equal(closedAfterTrusted, "none", "真實人類點擊外部區域時抽屜應立即關閉");
+    assert.equal(w14Setup.onlyAdState.sponsored, "none", "開啟贊助文開關後拆字混淆贊助文應 0ms 隱藏（即使有 Messenger dialog）");
+    assert.notEqual(w14Setup.onlyAdState.suggested, "none", "僅開贊助文開關時推薦貼文不應被隱藏");
+    assert.equal(w14Setup.bothState.suggested, "none", "開啟推薦貼文獨立開關後推薦貼文應 0ms 隱藏");
+    assert.notEqual(w14Setup.bothState.normal, "none", "正常貼文絕不可被誤殺");
+    assert.ok(w14Setup.semSeeClicks >= 2 && w14Setup.seeMoreExpanded, `語義查看更多應支援無 id 貼文與重試展開 (clicks=${w14Setup.semSeeClicks})`);
+    assert.equal(w14Setup.guardedVol, 0.2, `音量應抵抗 FB 覆寫維持 0.2，實測 ${w14Setup.guardedVol}`);
+    assert.ok(w14Setup.guardedRate > 1.0, `倍速應抵抗 FB 覆寫維持 > 1.0x，實測 ${w14Setup.guardedRate}`);
+    assert.equal(w14Setup.fanPageDock, "flex", "黑名單模式下粉專頁面工具列應維持運作");
+    assert.equal(w14Setup.messagesDock, "none", "黑名單頁面 /messages/ 應自動停機隱藏工具列");
+    assert.equal(w14Setup.backHomeDock, "flex", "返回首頁後工具列應立即恢復運作");
+    console.log(`  [PASS] W14 (v2.3.0) 抽屜防誤關 (synth=${w14Setup.openAfterSynthetic} -> trusted=${closedAfterTrusted})、贊助/推薦獨立0ms過濾、查看更多重試 (clicks=${w14Setup.semSeeClicks})、影片抗覆寫 (vol=${w14Setup.guardedVol}, rate=${w14Setup.guardedRate}x)、黑名單路徑 (${w14Setup.fanPageDock}/${w14Setup.messagesDock}/${w14Setup.backHomeDock})`);
+
     // --- 瀏覽器 Console 零 Uncaught Error 審計 ---
     assert.equal(cdp.exceptions.length, 0, `瀏覽器出現 Uncaught Exception: ${cdp.exceptions.join("; ")}`);
     console.log("  [PASS] 瀏覽器 DevTools Runtime 零 Uncaught Exception");
 
     console.log("\n=== [3] 資源守恆審計 ===");
-    console.log("  [PASS] 所有垂直切片 (W2-W13) 100% 轉綠，準備終止 Chrome 並清理暫存目錄...");
+    console.log("  [PASS] 所有垂直切片 (W2-W14) 100% 轉綠，準備終止 Chrome 並清理暫存目錄...");
   } finally {
     if (cdp) cdp.close();
     server.close();
     try {
       chromeProc.kill("SIGTERM");
-    } catch {}
+    } catch { }
     await sleep(300);
     try {
       fs.rmSync(userDataDir, { recursive: true, force: true });
-    } catch {}
+    } catch { }
   }
 
   console.log("[ALL PHYSICAL VERIFICATIONS PASSED] Exit Code 0");

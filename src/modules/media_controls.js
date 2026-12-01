@@ -2,6 +2,8 @@
   const SPEED_MAX = 3.0;
   const SPEED_STEP = 0.25;
   const SEEK_SECONDS = 5;
+  const guardingSpeed = new WeakSet();
+  const reelPausedAtEnd = new WeakMap();
 
   function clampSpeed(val) {
     const stepped = Math.round(val / SPEED_STEP) * SPEED_STEP;
@@ -10,11 +12,16 @@
 
   function applySpeedTo(v) {
     if (!v || v.tagName !== "VIDEO" || !v.isConnected) return;
+    if (guardingSpeed.has(v)) return;
     const target = state.buttons.speed ? clampSpeed(state.settings.playbackRate) : 1.0;
     if (Math.abs(v.playbackRate - target) > 0.01) {
+      guardingSpeed.add(v);
       try {
         v.playbackRate = target;
-      } catch {}
+      } catch {
+      } finally {
+        guardingSpeed.delete(v);
+      }
     }
   }
 
@@ -42,18 +49,34 @@
 
   function findPrimaryVideo() {
     if (!document.body) return null;
+    // 0. 若游標正懸浮在某支可見影片上，最優先鎖定該影片
+    if (typeof activeHoverVideo !== "undefined" && activeHoverVideo && activeHoverVideo.isConnected) {
+      const hr = activeHoverVideo.getBoundingClientRect();
+      if (hr.width > 40 && hr.height > 40 && hr.bottom > 0 && hr.top < (window.innerHeight || 900)) {
+        return activeHoverVideo;
+      }
+    }
     const list = Array.from(document.querySelectorAll("video")).filter((v) => v.isConnected);
     if (!list.length) return null;
     const vh = window.innerHeight || 900;
     const vw = window.innerWidth || 1440;
-    // 1. 優先挑選視口內正在播放的影片
+    const cx = vw / 2;
+    const cy = vh / 2;
+    // 1. 優先挑選視口內正在播放且最接近視口中心的影片
+    let bestPlaying = null;
+    let bestPlayingDist = Infinity;
     for (let i = 0; i < list.length; i++) {
       const v = list[i];
       const r = v.getBoundingClientRect();
       if (!v.paused && r.width > 40 && r.height > 40 && r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw) {
-        return v;
+        const dist = Math.hypot(r.left + r.width / 2 - cx, r.top + r.height / 2 - cy);
+        if (dist < bestPlayingDist) {
+          bestPlayingDist = dist;
+          bestPlaying = v;
+        }
       }
     }
+    if (bestPlaying) return bestPlaying;
     // 2. 退而求其次挑選視口內面積最大的可見影片
     let best = null;
     let bestArea = 0;
@@ -100,24 +123,67 @@
     }
   }
 
+  function getVideoSrcKey(v) {
+    if (v && typeof v.currentSrc === "string" && v.currentSrc.length > 0) return v.currentSrc;
+    if (v && typeof v.src === "string" && v.src.length > 0) return v.src;
+    return "__active_reel__";
+  }
+
   function handleReelTimeUpdateForPause(e) {
     if (!state.buttons.reelPauseOnEnd) return;
     const v = e.target;
     if (!v || v.tagName !== "VIDEO" || !isReelContext(v)) return;
     if (v.loop) v.loop = false;
-    // 部分 FB Reels 會透過 JS 自行在結尾前跳回 0，於最後 0.25s 提前安全暫停
-    if (Number.isFinite(v.duration) && v.duration > 1 && v.currentTime >= v.duration - 0.25 && !v.paused) {
-      try {
-        v.pause();
-      } catch {}
+    const srcKey = getVideoSrcKey(v);
+    // 若已正常回到開頭重播，解除結尾暫停標記
+    if (v.currentTime < 0.5 && reelPausedAtEnd.get(v) === srcKey) {
+      reelPausedAtEnd.delete(v);
     }
+    // 動態結尾提前暫停區間（對抗長時運行瀏覽器 timeupdate 降頻）
+    if (Number.isFinite(v.duration) && v.duration > 1) {
+      const margin = Math.min(0.4, Math.max(0.25, v.duration * 0.02));
+      if (v.currentTime >= v.duration - margin && !v.paused && reelPausedAtEnd.get(v) !== srcKey) {
+        reelPausedAtEnd.set(v, srcKey);
+        try {
+          v.pause();
+        } catch {}
+      }
+    }
+  }
+
+  function handleReelEndedForPause(e) {
+    if (!state.buttons.reelPauseOnEnd) return;
+    const v = e.target;
+    if (!v || v.tagName !== "VIDEO" || !isReelContext(v)) return;
+    if (v.loop) v.loop = false;
+    reelPausedAtEnd.set(v, getVideoSrcKey(v));
+    try {
+      if (!v.paused) v.pause();
+    } catch {}
   }
 
   function handleMediaPlayEvent(e) {
     const v = e.target;
     if (!v || v.tagName !== "VIDEO") return;
-    applySpeedTo(v);
+    // 若使用者在 Reels 播完暫停後手動重播，自動歸零避免立即被結尾區間再次鎖死
+    if (state.buttons.reelPauseOnEnd && isReelContext(v)) {
+      const srcKey = getVideoSrcKey(v);
+      if (reelPausedAtEnd.get(v) === srcKey && Number.isFinite(v.duration) && v.duration > 1 && v.currentTime >= v.duration - 0.5) {
+        reelPausedAtEnd.delete(v);
+        try {
+          v.currentTime = 0;
+        } catch {}
+      }
+    }
+    if (state.buttons.speed) applySpeedTo(v);
     applyReelLoopPolicyTo(v);
+  }
+
+  function handleMediaRateGuard(e) {
+    if (!state.isActivePage || !state.buttons.speed) return;
+    const v = e.target;
+    if (!v || v.tagName !== "VIDEO") return;
+    applySpeedTo(v);
   }
 
   function handleMediaHotkeys(e) {
@@ -131,6 +197,7 @@
     if (e.key === "[" || e.key === "]") {
       adjustPlaybackSpeed(e.key === "]" ? SPEED_STEP : -SPEED_STEP);
       e.preventDefault();
+      if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
       return;
     }
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
@@ -143,5 +210,6 @@
         v.currentTime = nextTime;
       } catch {}
       e.preventDefault();
+      if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
     }
   }

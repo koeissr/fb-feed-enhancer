@@ -10,7 +10,7 @@
       return {
         ariaLabel: "FB Feed Enhancer 進階設定",
         title: "⚙️ FB 動態牆增強器 — 進階設定",
-        subtitle: "v2.2.1 控制中心｜所有設定即時生效並自動儲存",
+        subtitle: "v2.3.0 控制中心｜所有設定即時生效並自動儲存",
         closeTitle: "關閉設定視窗",
         commentSectionTitle: "留言排序偏好與快捷鍵",
         commentSortLabel: "預設留言排序目標",
@@ -50,6 +50,8 @@
           {
             title: "內容淨化與黑名單過濾",
             items: [
+              { key: "adHide", label: "隱藏動態牆「贊助文」（0ms 即時隱藏）", desc: "自動偵測贊助貼文（含拆字混淆標籤）並直接隱藏，無需模擬點擊 X" },
+              { key: "hideSuggested", label: "隱藏動態牆「推薦貼文」（為你推薦／追蹤／加入）", desc: "獨立過濾系統推薦的非追蹤來源貼文，與贊助文開關互不干擾" },
               { key: "hideMetaAI", label: "隱藏 Meta AI 提示與 AI 標記卡片", desc: "以非破壞方式隱藏 Meta AI 推薦與詢問卡片" },
               { key: "hidePYMK", label: "隱藏「你可能認識的人」區塊", desc: "過濾動態牆中的好友推薦卡片" },
               { key: "keywordFilter", label: "啟用自訂關鍵字黑名單過濾", desc: "命中下方關鍵字之貼文自動隱藏（不破壞捲動）" },
@@ -61,7 +63,7 @@
     return {
       ariaLabel: "FB Feed Enhancer Advanced Settings",
       title: "⚙️ Facebook Feed Enhancer — Settings",
-      subtitle: "v2.2.1 Control Center | Changes apply immediately and auto-save",
+      subtitle: "v2.3.0 Control Center | Changes apply immediately and auto-save",
       closeTitle: "Close settings",
       commentSectionTitle: "Comment Sorting & Hotkeys",
       commentSortLabel: "Default comment sort target",
@@ -101,6 +103,8 @@
         {
           title: "Content Filters & Keyword Blacklist",
           items: [
+            { key: "adHide", label: "Hide Sponsored posts (instant 0ms CSS filter)", desc: "Detects Sponsored ads (including split-span obfuscation) and hides immediately" },
+            { key: "hideSuggested", label: "Hide Suggested posts (Suggested for you / Follow / Join)", desc: "Independently filters algorithmic suggested posts apart from Sponsored ads" },
             { key: "hideMetaAI", label: "Hide Meta AI prompts & AI-labeled cards", desc: "Non-destructively hides Meta AI suggestion and prompt cards" },
             { key: "hidePYMK", label: 'Hide "People you may know" cards', desc: "Filters friend suggestion cards from the feed" },
             { key: "keywordFilter", label: "Enable custom keyword blacklist filter", desc: "Hides posts matching the keywords below without breaking scroll" },
@@ -134,6 +138,11 @@
       if (state.buttons.removeLoginWall) applyLoginWallRemoval();
     } else if (key === "sanitizeLinks") {
       if (state.buttons.sanitizeLinks && document.body) sanitizeLinksInRoot(document.body);
+    } else if (key === "adHide" || key === "hideSuggested") {
+      const btn = document.getElementById(key === "adHide" ? "ffe-btn-ad-hide" : "ffe-btn-hide-suggested");
+      if (btn) updateButtonStyle(btn, state.buttons[key]);
+      updateCategoryDots();
+      applyExtraContentFilters();
     } else if (key === "hideMetaAI" || key === "hidePYMK" || key === "keywordFilter") {
       applyExtraContentFilters();
     }

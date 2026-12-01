@@ -62,7 +62,7 @@
   function updateCategoryDots() {
     const map = {
       layout: state.buttons.sidebar || state.buttons.columns || state.buttons.height,
-      feed: state.buttons.preventRefresh || state.buttons.allComments || state.buttons.postExpand || state.buttons.otherExpand || state.buttons.adHide || state.buttons.like || state.buttons.autoLikePost || state.buttons.hoverPad,
+      feed: state.buttons.preventRefresh || state.buttons.allComments || state.buttons.postExpand || state.buttons.otherExpand || state.buttons.adHide || state.buttons.hideSuggested || state.buttons.like || state.buttons.autoLikePost || state.buttons.hoverPad,
       media: state.buttons.volume || state.buttons.speed || state.buttons.hoverPlayVideo || state.buttons.videoHotkeys || state.buttons.reelPauseOnEnd,
     };
     for (const [cat, hasOn] of Object.entries(map)) {
@@ -230,13 +230,17 @@
     resources.expandBtn = expandBtn;
     const adHideBtn = createIconButton("🚫", "adHide", () => {
       seedInteractives();
-      if (state.buttons.adHide) {
-        state.adPrimed = false;
-        state.lastAdHideAt = -1e9;
-      }
-      syncCycleTimer(true);
+      applyExtraContentFilters();
+      syncSettingsModalValues();
+      syncCycleTimer(false);
       pump(true);
-    }, "自動隱藏廣告與推薦貼文 / Auto-hide ads every 4s");
+    }, "隱藏贊助文（0ms 直接過濾）/ Hide Sponsored posts (instant CSS)", "ffe-btn-ad-hide");
+    const hideSuggestedBtn = createIconButton("🧭", "hideSuggested", () => {
+      seedInteractives();
+      applyExtraContentFilters();
+      syncSettingsModalValues();
+      pump(true);
+    }, "隱藏推薦貼文（為你推薦／追蹤／加入）/ Hide Suggested posts (Follow/Join)", "ffe-btn-hide-suggested");
     const likeBtn = createIconButton("❤️", "like", () => { if (!state.buttons.like) state.pendingLike = null; }, "游標自動點讚 / Hover auto-like");
     resources.likeBtn = likeBtn;
     const autoLikePostBtn = createIconButton("👍", "autoLikePost", () => {
@@ -372,6 +376,7 @@
       createDrawerCell([postExpandBtn]),
       createDrawerCell([expandBtn]),
       createDrawerCell([adHideBtn]),
+      createDrawerCell([hideSuggestedBtn]),
       createDrawerCell([likeBtn]),
       createDrawerCell([autoLikePostBtn]),
       createDrawerCell([hoverBtn, hoverControlGroup, padLabel]),
@@ -425,15 +430,18 @@
     panel.appendChild(mediaCatBtn);
     panel.appendChild(settingsBtn);
 
-    // 點擊工具列與抽屜外部區域時自動收合抽屜
-    registerEventListener(document, "click", (e) => {
+    // 僅在使用者真實點擊工具列與抽屜外部區域時才收合抽屜（徹底忽略腳本自動點擊與非人類事件）
+    const handleOutsideDrawerPointer = (e) => {
       if (!resources.activeDrawer || suppressDrawerAutoClose) return;
+      if (e && e.isTrusted === false) return;
+      const path = typeof e.composedPath === "function" ? e.composedPath() : [];
       const target = e.target;
-      if (panel.contains(target)) return;
+      if (path.includes(panel) || (target && panel.contains(target))) return;
       const activeEl = resources.drawerContainers?.[resources.activeDrawer];
-      if (activeEl && activeEl.contains(target)) return;
+      if (activeEl && (path.includes(activeEl) || (target && activeEl.contains(target)))) return;
       closeAllDrawers();
-    });
+    };
+    registerEventListener(document, "pointerdown", handleOutsideDrawerPointer, { capture: true, passive: true });
 
     document.body.appendChild(panel);
     resources.panel = panel;

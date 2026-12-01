@@ -25,6 +25,7 @@
       autoLikePost: GM_getValue("autoLikePostEnabled", false),
       postExpand: GM_getValue("postExpandEnabled", false),
       adHide: GM_getValue("adHideEnabled", false),
+      hideSuggested: GM_getValue("hideSuggestedEnabled", false),
       otherExpand: GM_getValue("otherExpandEnabled", false),
       preventRefresh: GM_getValue("preventRefreshEnabled", true),
       allComments: GM_getValue("allCommentsEnabled", true),
@@ -136,6 +137,9 @@
   const postKeys = new WeakMap();
   const adCache = new WeakMap();
   const pageScroll = { x: 0, y: 0 };
+  const lastPointer = { x: -1, y: -1 };
+  const seeAttempts = new WeakMap();
+  const suggestedCache = new WeakMap();
   let expandedRoots = new WeakSet();
   let rects = new WeakMap();
   let containers = new WeakMap();

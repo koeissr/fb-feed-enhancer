@@ -18,13 +18,14 @@ function invalidateRects() {
 }
 function isAllowedPage() {
   try {
-    const path = window.location.pathname + window.location.search;
-    for (let i = 0; i < CONFIG.ALLOWED_PATHS.length; i++) {
-      if (CONFIG.ALLOWED_PATHS[i].test(path)) return true;
+    const rawPath = window.location.pathname;
+    const path = typeof rawPath === "string" && rawPath.length > 0 ? rawPath : "/";
+    for (let i = 0; i < CONFIG.EXCLUDED_PATHS.length; i++) {
+      if (CONFIG.EXCLUDED_PATHS[i].test(path)) return false;
     }
-    return false;
+    return true;
   } catch {
-    return false;
+    return true;
   }
 }
 function inCommentScope(el) {
@@ -50,6 +51,7 @@ function isNavigationLinkElement(el) {
   if (el.tagName === "A" || el.getAttribute("role") === "link") return true;
   return !!(el.closest("a[href]") || el.querySelector("a[href]"));
 }
+const NON_MODAL_DIALOG_ARIA_RE = /(通知|Notifications|Messenger|聊天|Chat|功能表|Menu|帳號|Account|搜尋|Search|建立|Create)/i;
 function getActiveFbDialogs() {
   const dialogs = document.querySelectorAll('[role="dialog"]');
   const active = [];
@@ -59,7 +61,23 @@ function getActiveFbDialogs() {
     if (d.hasAttribute("data-ffe-login-wall") || d.getAttribute("aria-hidden") === "true") continue;
     if (d.closest('[aria-hidden="true"], [inert]')) continue;
     const st = window.getComputedStyle(d);
-    if (st.display === "none" || st.visibility === "hidden") continue;
+    if (st.display === "none" || st.visibility === "hidden" || st.pointerEvents === "none") continue;
+    if (parseFloat(st.opacity) === 0) continue;
+    const aria = (d.getAttribute("aria-label") || "").trim();
+    const isModal = d.getAttribute("aria-modal") === "true";
+    // 排除 Messenger 聊天浮窗、通知下拉選單等非全螢幕模態浮層
+    if (!isModal && aria && NON_MODAL_DIALOG_ARIA_RE.test(aria)) continue;
+    const rect = d.getBoundingClientRect();
+    // 若在真實瀏覽器中有排版幾何（非 jsdom 全 0 環境），過濾極小或不在畫面的殘留 dialog
+    const hasLayout = (window.innerWidth || 0) > 0 && (rect.width > 0 || rect.height > 0);
+    if (hasLayout) {
+      if (rect.width <= 1 || rect.height <= 1) continue;
+      if (rect.bottom <= 0 || rect.top >= window.innerHeight || rect.right <= 0 || rect.left >= window.innerWidth) continue;
+      // 右下角貼底且高度偏低的聊天視窗排除
+      if (!isModal && rect.left > window.innerWidth * 0.55 && rect.height < window.innerHeight * 0.65) continue;
+    } else if (!isModal && d.querySelectorAll("div[role='article'], form, [data-ad-rendering-role='story_message'], [role='button']").length === 0) {
+      continue;
+    }
     active.push(d);
   }
   return active;
@@ -73,12 +91,19 @@ function isBackgroundFeedElement(el) {
   if (el.closest("[aria-posinset]") && document.querySelectorAll("[aria-posinset]").length > 1) return true;
   return false;
 }
-const SEE_MORE_TEXT_RE = /^(?:[….·\s]*)(查看更多|顯示更多|展开更多|显示更多|See more|Show more)(?:[….·\s]*)$/i;
+const SEE_MORE_TEXT_RE = /^(?:[….·\s]*)(查看更多|顯示更多|展开更多|显示更多|閱讀更多|阅读更多|See more|Show more)(?:[….·\s]*)$/i;
+function isSeeMoreRoleCandidate(el) {
+  if (!el || el.nodeType !== 1) return false;
+  if (el.matches(CONFIG.SEE_MORE_SELECTOR)) return true;
+  if (el.getAttribute("role") === "button" && (el.tagName === "DIV" || el.tagName === "SPAN")) return true;
+  return false;
+}
 function isPostSeeMore(el) {
-  if (!el || el.nodeType !== 1 || !el.matches(CONFIG.SEE_MORE_SELECTOR)) return false;
+  if (!isSeeMoreRoleCandidate(el)) return false;
   if (isHiddenOrInert(el) || isNavigationLinkElement(el)) return false;
   if (inCommentScope(el)) return false;
   if (el.closest(CONFIG.POST_HEADER_SELECTOR)) return false;
+  if (el.closest(".ww-rail, .ffe-drawer, #ffe-settings-modal")) return false;
   const txt = (el.textContent || "").trim();
   if (!txt || txt.length > 20 || !SEE_MORE_TEXT_RE.test(txt)) return false;
   if (el.closest(CONFIG.STORY_MSG_SELECTOR)) return true;
@@ -248,18 +273,115 @@ function hasSponsorChip(root) {
   if (!meta.querySelector(CONFIG.LABEL_CHIP_SELECTOR)) return false;
   return !!findHideButton(root);
 }
-function evalAd(root) {
-  let v = !!root.querySelector(CONFIG.AD_HARD_SELECTOR);
-  if (!v && !hasOrganicTime(root)) {
-    v = hasIndexedAdRole(root);
-    if (!v) v = hasSponsorChip(root);
-    if (!v && CONFIG.HIDE_SUGGESTED) v = !!root.querySelector(CONFIG.SUGGEST_ITEM_SELECTOR);
-    if (!v && CONFIG.HIDE_UNLABELED) {
-      v = !!root.querySelector(CONFIG.CLIPPED_LABEL_SELECTOR) && !!findHideButton(root);
+const SPONSORED_TEXT_RE = /^(?:贊助|赞助|赞助内容|Sponsored|Publicidad|Sponsorisé|Gesponsert|広告|Patrocinado)$/i;
+const SUGGESTED_HEADER_RE = /^(?:為你推薦|为你推荐|Suggested for you|為你推薦的貼文|为你推荐的帖子|推薦給你的內容|你可能也會喜歡|You might also like)$/i;
+const SUGGESTED_FOLLOW_RE = /^(?:追蹤|追踪|Follow|加入|Join)$/i;
+
+function isObfuscatedHiddenNode(el) {
+  if (!el || el.nodeType !== 1) return false;
+  const st = window.getComputedStyle(el);
+  if (st.display === "none" || st.visibility === "hidden") return true;
+  if (parseFloat(st.opacity) === 0) return true;
+  const fs = parseFloat(st.fontSize);
+  if (!Number.isNaN(fs) && fs === 0) return true;
+  if (st.position === "absolute" && (st.top === "-9999px" || st.left === "-9999px" || st.overflow === "hidden")) {
+    const r = el.getBoundingClientRect();
+    if ((r.width > 0 || r.height > 0) && (r.width <= 1 || r.height <= 1)) return true;
+    const inline = el.getAttribute("style") || "";
+    if (/display\s*:\s*none|font-size\s*:\s*0|opacity\s*:\s*0|top\s*:\s*-\d{3,}|left\s*:\s*-\d{3,}/i.test(inline)) return true;
+  }
+  return false;
+}
+
+function extractVisibleText(el, depth = 0) {
+  if (!el || depth > 8) return "";
+  if (el.nodeType === 3) return el.nodeValue || "";
+  if (el.nodeType !== 1) return "";
+  if (isObfuscatedHiddenNode(el)) return "";
+  // 若有子元素，逐一收集非隱藏子節點文字（破除 FB 拆字干擾 span）
+  let out = "";
+  const children = el.childNodes;
+  for (let i = 0; i < children.length; i++) {
+    out += extractVisibleText(children[i], depth + 1);
+  }
+  return out;
+}
+
+function hasVisibleSponsoredLabel(root) {
+  if (!root || !root.isConnected) return false;
+  // 1. 直接檢查 aria-label
+  const ariaNodes = root.querySelectorAll('a[aria-label], span[aria-label], div[role="button"][aria-label]');
+  for (let i = 0; i < ariaNodes.length && i < 24; i++) {
+    const lbl = (ariaNodes[i].getAttribute("aria-label") || "").trim();
+    if (lbl && lbl.length <= 24 && SPONSORED_TEXT_RE.test(lbl)) return true;
+  }
+  // 2. 檢查貼文標頭／Meta 區域中的可視文字（支援 FB 拆字干擾 span 還原）
+  const scopes = [];
+  const meta = root.querySelector(CONFIG.META_ROW_SELECTOR);
+  if (meta) scopes.push(meta);
+  const headers = root.querySelectorAll('a[role="link"], a[href], span[dir="auto"], div[role="button"]');
+  const limit = Math.min(headers.length, 32);
+  for (let i = 0; i < limit; i++) {
+    const el = headers[i];
+    if (el.closest(CONFIG.STORY_MSG_SELECTOR)) continue;
+    if (inCommentScope(el)) continue;
+    const raw = (el.textContent || "").trim();
+    if (!raw || raw.length > 64) continue;
+    if (SPONSORED_TEXT_RE.test(raw)) return true;
+    // 僅對含多層子 span 或特定混淆結構的短標籤做可視文字還原，節省計算
+    if (el.querySelector("span, b")) {
+      const visible = extractVisibleText(el).replace(/[\s\u200B-\u200D\uFEFF·•]+/g, "");
+      if (visible && visible.length <= 20 && SPONSORED_TEXT_RE.test(visible)) return true;
     }
   }
-  return v;
+  for (let i = 0; i < scopes.length; i++) {
+    const visible = extractVisibleText(scopes[i]).replace(/[\s\u200B-\u200D\uFEFF·•]+/g, "");
+    if (visible && visible.length <= 24 && SPONSORED_TEXT_RE.test(visible)) return true;
+  }
+  return false;
 }
+
+function evalSponsored(root) {
+  if (!root || !root.isConnected) return false;
+  if (root.querySelector(CONFIG.AD_HARD_SELECTOR)) return true;
+  if (hasVisibleSponsoredLabel(root)) return true;
+  if (!hasOrganicTime(root)) {
+    if (hasIndexedAdRole(root)) return true;
+    if (hasSponsorChip(root)) return true;
+    if (CONFIG.HIDE_UNLABELED && root.querySelector(CONFIG.CLIPPED_LABEL_SELECTOR) && findHideButton(root)) return true;
+  }
+  return false;
+}
+
+function evalSuggested(root) {
+  if (!root || !root.isConnected) return false;
+  if (root.querySelector(CONFIG.SUGGEST_ITEM_SELECTOR)) return true;
+  // 1. 檢查貼文頂部「為你推薦 / Suggested for you」標頭文字
+  const headerTexts = root.querySelectorAll('span[dir="auto"], div[dir="auto"]');
+  const limit = Math.min(headerTexts.length, 16);
+  for (let i = 0; i < limit; i++) {
+    const el = headerTexts[i];
+    if (el.closest(CONFIG.STORY_MSG_SELECTOR) || inCommentScope(el)) continue;
+    const txt = (el.textContent || "").trim();
+    if (txt && txt.length <= 28 && SUGGESTED_HEADER_RE.test(txt)) return true;
+  }
+  // 2. 檢查作者標題欄旁的「追蹤 / 加入」按鈕（僅限標頭區，避免誤殺內文）
+  const headerArea = root.querySelector(CONFIG.POST_HEADER_SELECTOR);
+  if (headerArea) {
+    const headerRow = headerArea.parentElement || headerArea;
+    const actionBtns = headerRow.querySelectorAll('div[role="button"], span[role="button"], a[role="link"]');
+    for (let i = 0; i < actionBtns.length && i < 8; i++) {
+      const txt = (actionBtns[i].textContent || "").trim();
+      if (txt && txt.length <= 12 && SUGGESTED_FOLLOW_RE.test(txt)) return true;
+    }
+  }
+  return false;
+}
+
+function evalAd(root) {
+  return evalSponsored(root);
+}
+
 function adInfo(root) {
   const t = performance.now();
   let info = adCache.get(root);
@@ -268,14 +390,34 @@ function adInfo(root) {
     adCache.set(root, info);
   }
   if (!info.v && t - info.t >= CONFIG.AD_CACHE_TTL) {
-    info.v = evalAd(root);
+    info.v = evalSponsored(root);
     info.t = t;
   }
   return info;
 }
+
+function suggestedInfo(root) {
+  const t = performance.now();
+  let info = suggestedCache.get(root);
+  if (!info) {
+    info = { first: t, t: -1e9, v: false };
+    suggestedCache.set(root, info);
+  }
+  if (!info.v && t - info.t >= CONFIG.AD_CACHE_TTL) {
+    info.v = evalSuggested(root);
+    info.t = t;
+  }
+  return info;
+}
+
 function isAdRoot(root) {
   if (!root) return false;
   return adInfo(root).v;
+}
+
+function isSuggestedRoot(root) {
+  if (!root) return false;
+  return suggestedInfo(root).v;
 }
 function isOrganicReady(root) {
   if (!root || !root.isConnected) return false;

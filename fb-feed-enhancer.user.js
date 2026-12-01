@@ -4,7 +4,7 @@
 // @name:zh-TW   FB 動態牆增強器 (Facebook 淨化與多欄)
 // @name:zh-CN   FB 动态墙增强器 (Facebook 净化与多栏)
 // @namespace    https://github.com/koeissr/fb-feed-enhancer
-// @version      2.2.2
+// @version      2.3.0
 // @description  Facebook Cleaner & Feed Enhancer: Compact flyout drawer toolbar, multi-column layout with virtualization scroll fix, Feed hover-to-play video, bilingual settings modal, prevent auto-refresh, All/Newest comments + hotkeys, Reels title auto-hide, deep UI cleaner, guest login-wall & transparent overlay bypass, link sanitizer, Meta AI / PYMK & keyword blacklist filter. Based on "Facebook Worker's Wisdom DX" by Dxzy (MIT License).
 // @description:en     Facebook Cleaner & Feed Enhancer: Compact flyout drawer toolbar, multi-column layout with virtualization scroll fix, Feed hover-to-play video, bilingual settings modal, prevent auto-refresh, All/Newest comments + hotkeys, Reels title auto-hide, deep UI cleaner, guest login-wall & transparent overlay bypass, link sanitizer, Meta AI / PYMK & keyword blacklist filter. Based on "Facebook Worker's Wisdom DX" by Dxzy (MIT License).
 // @description:zh-TW  Facebook 淨化與動態牆增強器：精簡分類橫拉抽屜工具列、多欄化樣式（防回捲修復）、動態牆影片懸浮播放、雙語進階設定彈窗、防切分頁重整、所有/最新留言切換與快捷鍵、Reels 播放隱藏標題、介面深度淨化、訪客去登入牆與透明遮罩、外連網址淨化、Meta AI/推薦區塊與關鍵字黑名單過濾。改編自 Dxzy 之 Facebook Worker's Wisdom DX (MIT)。
@@ -27,109 +27,112 @@
   "use strict";
 
   /* === MODULE: src/core/config.js === */
-  const CONFIG = {
-    ALLOWED_PATHS: [
-      /^\/(?:\?.*)?$/,
-      /^\/[^/]+\/posts\/.*$/,
-      /^\/reel\/.*$/,
-      /^\/search\/.*$/,
-      /^\/photo.*$/,
-      /^\/profile\.php.*$/,
-      /^\/[^/]+\/videos\/.*$/,
-      /^\/groups\/\d+(?:\/.*)?$/,
-      /^\/permalink\.php\?.*$/,
-      /^\/watch\/.*$/,
-    ],
-    AUTO_EXPAND_SELECTOR: ".x1qjc9v5.x71s49j.x1a2a7pz .xeuugli.xbelrpt",
-    SEE_MORE_SELECTOR: 'div[role="button"].x1i10hfl.xzsf02u.x1sur9pj,.x126k92a div[role="button"].x1i10hfl.xzsf02u',
-    COMMENT_ACTION_SELECTOR: 'div[role="button"].x1i10hfl.x6s0dn4.xi81zsa.x1q0g3np.x1iyjqo2.xs83m0k.x1icxu4v',
-    REPLY_CHEVRON_SELECTOR: 'svg path[d^="M6.94 10.354"]',
-    POST_LIKE_SELECTOR: ".x5ve5x3 > .x9f619",
-    COMMENT_LIKE_SELECTOR: '.x1rg5ohu .x5ve5x3[role="button"]',
-    POST_LIKE_ICON_SELECTOR: 'i[data-visualcompletion="css-img"]',
-    POST_DATA_STORE_ID: "[data-store-id]",
-    POST_ARTICLE_SELECTOR: 'div[role="article"]',
-    POST_CARD_SELECTOR: "[aria-posinset]",
-    POST_VIRTUAL_SELECTOR: "[data-virtualized]",
-    POST_HEADER_SELECTOR: '[data-ad-rendering-role="profile_name"],h2,h3',
-    AUTHOR_LINK_SELECTOR: '[data-ad-rendering-role="profile_name"] a[href],h2 a[role="link"],h3 a[role="link"]',
-    PERMALINK_SELECTOR: 'a[href*="#?"]',
-    META_ROW_SELECTOR: ".x6s0dn4.x17zd0t2.x78zum5.x1q0g3np.x1a02dak",
-    LABEL_CHIP_SELECTOR: 'div[role="button"].x1i10hfl.x1heor9g.xkrqix3.x1sur9pj',
-    FLEX_ITEM_SELECTOR: ".x6o7n8i.x1unhpq9.x1hc1fzr>div>div>*,.x1xwk8fm.x193iq5w>div",
-    AD_HARD_SELECTOR: 'a[href*="/ads/about"],a[href*="utm_medium=paid"],a[href*="utm_medium%3Dpaid"]',
-    AD_ROLE_SELECTOR: '[data-ad-rendering-role^="image-"],[data-ad-rendering-role^="title-"],[data-ad-rendering-role^="cta-"]',
-    AD_ROLE_PATTERN: /^(image|title|cta)-\d+$/,
-    SUGGEST_ITEM_SELECTOR: '.x1120s5i.xyamay9 [role="listitem"]',
-    TIME_LINK_SELECTOR: 'a[aria-describedby][aria-labelledby][target="_blank"]',
-    CLIPPED_LABEL_SELECTOR: 'a[style*="margin-right: -"],a[style*="margin-right:-"]',
-    STORY_MSG_SELECTOR: '[data-ad-rendering-role="story_message"]',
-    HIDE_SUGGESTED: true,
-    HIDE_UNLABELED: true,
-    HIDE_ICON_SELECTOR: 'svg path[d^="M15.543 3.043"]',
-    HIDE_HOST_SELECTOR: 'a[role="link"],div[role="button"]',
-    LIKED_POST_CLASS: "xq8hly8",
-    UNLIKED_ICON_CLASS: "x1d69dk1",
-    CYCLE_MS: 4000,
-    AD_RETRY_MS: 8000,
-    AD_CACHE_TTL: 700,
-    AD_SETTLE_MS: 1500,
-    ROOT_CACHE_TTL: 3000,
-    ROOT_FALLBACK_LEVELS: 12,
-    ROOT_CLIMB_LEVELS: 6,
-    SEE_SCOPE_LEVELS: 10,
-    SEE_ID_LEVELS: 6,
-    SEE_RETRY_MS: 4000,
-    EXPAND_BATCH: 6,
-    COMMENT_EXPAND_COOLDOWN: 1500,
-    MORE_COMMENT_COOLDOWN: 1200,
-    MORE_COMMENT_MAX: 60,
-    LIKE_COOLDOWN: 1000,
-    PUMP_MIN_INTERVAL_MS: 120,
-    SCROLL_GATE_MS: 120,
-    UNLIKE_SETTLE_MS: 160,
-    PRUNE_INTERVAL_MS: 2000,
-    CACHE_TTL_MS: 600,
-    SCAN_TTL_MS: 500,
-    DEFAULT_VOLUME: 0.2,
-    DEFAULT_MAX_HEIGHT: 80,
-    DEFAULT_HOVER_PAD: 20,
-    HOVER_PAD_STEP: 20,
-    HOVER_PAD_MAX: 200,
-    HOVER_PAD_NEAR: 40,
-    HOVER_PAD_MID: 100,
-    HOVER_CANDIDATE_LIMIT: 24,
-    RECT_REFRESH_MS: 250,
-    RECT_REQUEST_MS: 200,
-    HEIGHT_STEP: 10,
-    HEIGHT_MIN: 10,
-    HEIGHT_MAX: 300,
-    COLUMN_COUNT: 4,
-    COLUMN_GAP: 15,
-    MAX_ID_CACHE: 500,
-    MAX_PENDING_ROOTS: 200,
-    MAX_OBSERVED: 2200,
-    MAX_POST_ROOTS: 400,
-    MAX_VIDEO_CACHE: 60,
-    MAX_UNLIKE_PENDING: 40,
-    MAX_EXPANDED_KEYS: 2000,
-    DRAIN_CHUNK: 80,
-    UNLIKE_BATCH_SIZE: 20,
-    PAGE_SMOOTH_ENABLED: false,
-  };
-  const INTERACTIVE_SELECTOR = `${CONFIG.POST_LIKE_SELECTOR},${CONFIG.COMMENT_LIKE_SELECTOR},${CONFIG.SEE_MORE_SELECTOR},${CONFIG.AUTO_EXPAND_SELECTOR},${CONFIG.COMMENT_ACTION_SELECTOR}`;
-  const LIKE_SELECTOR = `${CONFIG.POST_LIKE_SELECTOR},${CONFIG.COMMENT_LIKE_SELECTOR}`;
-  const SCAN_WITH_VIDEO = `${INTERACTIVE_SELECTOR},video`;
-  const CONTROL_GUARD = 'a,button,input,textarea,select,[role="button"],[role="link"],[contenteditable="true"]';
-  const CAT_POST_LIKE = 1;
-  const CAT_SEE = 2;
-  const CAT_AUTO = 4;
-  const CAT_COMMENT_LIKE = 8;
-  const CAT_POST_ROOT = 16;
-  const CAT_REPLY = 32;
-  const CAT_MORE = 64;
-  const HAS_IO = typeof IntersectionObserver === "function";
-  const HAS_SCROLL_END = "onscrollend" in window;
+const CONFIG = {
+  EXCLUDED_PATHS: [
+    /^\/messages(?:\/|$)/i,
+    /^\/login(?:\/|\.php|$)/i,
+    /^\/checkpoint(?:\/|$)/i,
+    /^\/settings(?:\/|$)/i,
+    /^\/recover(?:\/|$)/i,
+    /^\/two_step_verification(?:\/|$)/i,
+    /^\/help(?:\/|$)/i,
+    /^\/privacy(?:\/|$)/i,
+    /^\/policies(?:\/|$)/i,
+    /^\/adsmanager(?:\/|$)/i,
+    /^\/business(?:\/|$)/i,
+    /^\/dialog(?:\/|$)/i,
+    /^\/sharer(?:\/|\.php|$)/i,
+  ],
+  AUTO_EXPAND_SELECTOR: ".x1qjc9v5.x71s49j.x1a2a7pz .xeuugli.xbelrpt",
+  SEE_MORE_SELECTOR: 'div[role="button"].x1i10hfl.xzsf02u.x1sur9pj,.x126k92a div[role="button"].x1i10hfl.xzsf02u,[data-ad-rendering-role="story_message"] div[role="button"],[data-ad-rendering-role="story_message"] span[role="button"]',
+  COMMENT_ACTION_SELECTOR: 'div[role="button"].x1i10hfl.x6s0dn4.xi81zsa.x1q0g3np.x1iyjqo2.xs83m0k.x1icxu4v',
+  REPLY_CHEVRON_SELECTOR: 'svg path[d^="M6.94 10.354"]',
+  POST_LIKE_SELECTOR: ".x5ve5x3 > .x9f619",
+  COMMENT_LIKE_SELECTOR: '.x1rg5ohu .x5ve5x3[role="button"]',
+  POST_LIKE_ICON_SELECTOR: 'i[data-visualcompletion="css-img"]',
+  POST_DATA_STORE_ID: "[data-store-id]",
+  POST_ARTICLE_SELECTOR: 'div[role="article"]',
+  POST_CARD_SELECTOR: "[aria-posinset]",
+  POST_VIRTUAL_SELECTOR: "[data-virtualized]",
+  POST_HEADER_SELECTOR: '[data-ad-rendering-role="profile_name"],h2,h3',
+  AUTHOR_LINK_SELECTOR: '[data-ad-rendering-role="profile_name"] a[href],h2 a[role="link"],h3 a[role="link"]',
+  PERMALINK_SELECTOR: 'a[href*="#?"]',
+  META_ROW_SELECTOR: ".x6s0dn4.x17zd0t2.x78zum5.x1q0g3np.x1a02dak",
+  LABEL_CHIP_SELECTOR: 'div[role="button"].x1i10hfl.x1heor9g.xkrqix3.x1sur9pj',
+  FLEX_ITEM_SELECTOR: ".x6o7n8i.x1unhpq9.x1hc1fzr>div>div>*,.x1xwk8fm.x193iq5w>div",
+  AD_HARD_SELECTOR: 'a[href*="/ads/about"],a[href*="utm_medium=paid"],a[href*="utm_medium%3Dpaid"]',
+  AD_ROLE_SELECTOR: '[data-ad-rendering-role^="image-"],[data-ad-rendering-role^="title-"],[data-ad-rendering-role^="cta-"]',
+  AD_ROLE_PATTERN: /^(image|title|cta)-\d+$/,
+  SUGGEST_ITEM_SELECTOR: '.x1120s5i.xyamay9 [role="listitem"]',
+  TIME_LINK_SELECTOR: 'a[aria-describedby][aria-labelledby][target="_blank"]',
+  CLIPPED_LABEL_SELECTOR: 'a[style*="margin-right: -"],a[style*="margin-right:-"]',
+  STORY_MSG_SELECTOR: '[data-ad-rendering-role="story_message"]',
+  HIDE_SUGGESTED: true,
+  HIDE_UNLABELED: true,
+  HIDE_ICON_SELECTOR: 'svg path[d^="M15.543 3.043"]',
+  HIDE_HOST_SELECTOR: 'a[role="link"],div[role="button"]',
+  LIKED_POST_CLASS: "xq8hly8",
+  UNLIKED_ICON_CLASS: "x1d69dk1",
+  CYCLE_MS: 4000,
+  AD_RETRY_MS: 8000,
+  AD_CACHE_TTL: 700,
+  AD_SETTLE_MS: 1500,
+  ROOT_CACHE_TTL: 3000,
+  ROOT_FALLBACK_LEVELS: 12,
+  ROOT_CLIMB_LEVELS: 6,
+  SEE_SCOPE_LEVELS: 10,
+  SEE_ID_LEVELS: 6,
+  SEE_RETRY_MS: 4000,
+  EXPAND_BATCH: 6,
+  COMMENT_EXPAND_COOLDOWN: 1500,
+  MORE_COMMENT_COOLDOWN: 1200,
+  MORE_COMMENT_MAX: 60,
+  LIKE_COOLDOWN: 1000,
+  PUMP_MIN_INTERVAL_MS: 120,
+  SCROLL_GATE_MS: 120,
+  UNLIKE_SETTLE_MS: 160,
+  PRUNE_INTERVAL_MS: 2000,
+  CACHE_TTL_MS: 600,
+  SCAN_TTL_MS: 500,
+  DEFAULT_VOLUME: 0.2,
+  DEFAULT_MAX_HEIGHT: 80,
+  DEFAULT_HOVER_PAD: 20,
+  HOVER_PAD_STEP: 20,
+  HOVER_PAD_MAX: 200,
+  HOVER_PAD_NEAR: 40,
+  HOVER_PAD_MID: 100,
+  HOVER_CANDIDATE_LIMIT: 24,
+  RECT_REFRESH_MS: 250,
+  RECT_REQUEST_MS: 200,
+  HEIGHT_STEP: 10,
+  HEIGHT_MIN: 10,
+  HEIGHT_MAX: 300,
+  COLUMN_COUNT: 4,
+  COLUMN_GAP: 15,
+  MAX_ID_CACHE: 500,
+  MAX_PENDING_ROOTS: 200,
+  MAX_OBSERVED: 2200,
+  MAX_POST_ROOTS: 400,
+  MAX_VIDEO_CACHE: 60,
+  MAX_UNLIKE_PENDING: 40,
+  MAX_EXPANDED_KEYS: 2000,
+  DRAIN_CHUNK: 80,
+  UNLIKE_BATCH_SIZE: 20,
+  PAGE_SMOOTH_ENABLED: false,
+};
+const INTERACTIVE_SELECTOR = `${CONFIG.POST_LIKE_SELECTOR},${CONFIG.COMMENT_LIKE_SELECTOR},${CONFIG.SEE_MORE_SELECTOR},${CONFIG.AUTO_EXPAND_SELECTOR},${CONFIG.COMMENT_ACTION_SELECTOR}`;
+const LIKE_SELECTOR = `${CONFIG.POST_LIKE_SELECTOR},${CONFIG.COMMENT_LIKE_SELECTOR}`;
+const SCAN_WITH_VIDEO = `${INTERACTIVE_SELECTOR},video`;
+const CONTROL_GUARD = 'a,button,input,textarea,select,[role="button"],[role="link"],[contenteditable="true"]';
+const CAT_POST_LIKE = 1;
+const CAT_SEE = 2;
+const CAT_AUTO = 4;
+const CAT_COMMENT_LIKE = 8;
+const CAT_POST_ROOT = 16;
+const CAT_REPLY = 32;
+const CAT_MORE = 64;
+const HAS_IO = typeof IntersectionObserver === "function";
+const HAS_SCROLL_END = "onscrollend" in window;
 
   /* === MODULE: src/core/state.js === */
   function migrateLegacySettings() {
@@ -159,6 +162,7 @@
       autoLikePost: GM_getValue("autoLikePostEnabled", false),
       postExpand: GM_getValue("postExpandEnabled", false),
       adHide: GM_getValue("adHideEnabled", false),
+      hideSuggested: GM_getValue("hideSuggestedEnabled", false),
       otherExpand: GM_getValue("otherExpandEnabled", false),
       preventRefresh: GM_getValue("preventRefreshEnabled", true),
       allComments: GM_getValue("allCommentsEnabled", true),
@@ -270,6 +274,9 @@
   const postKeys = new WeakMap();
   const adCache = new WeakMap();
   const pageScroll = { x: 0, y: 0 };
+  const lastPointer = { x: -1, y: -1 };
+  const seeAttempts = new WeakMap();
+  const suggestedCache = new WeakMap();
   let expandedRoots = new WeakSet();
   let rects = new WeakMap();
   let containers = new WeakMap();
@@ -317,13 +324,14 @@ function invalidateRects() {
 }
 function isAllowedPage() {
   try {
-    const path = window.location.pathname + window.location.search;
-    for (let i = 0; i < CONFIG.ALLOWED_PATHS.length; i++) {
-      if (CONFIG.ALLOWED_PATHS[i].test(path)) return true;
+    const rawPath = window.location.pathname;
+    const path = typeof rawPath === "string" && rawPath.length > 0 ? rawPath : "/";
+    for (let i = 0; i < CONFIG.EXCLUDED_PATHS.length; i++) {
+      if (CONFIG.EXCLUDED_PATHS[i].test(path)) return false;
     }
-    return false;
+    return true;
   } catch {
-    return false;
+    return true;
   }
 }
 function inCommentScope(el) {
@@ -349,6 +357,7 @@ function isNavigationLinkElement(el) {
   if (el.tagName === "A" || el.getAttribute("role") === "link") return true;
   return !!(el.closest("a[href]") || el.querySelector("a[href]"));
 }
+const NON_MODAL_DIALOG_ARIA_RE = /(通知|Notifications|Messenger|聊天|Chat|功能表|Menu|帳號|Account|搜尋|Search|建立|Create)/i;
 function getActiveFbDialogs() {
   const dialogs = document.querySelectorAll('[role="dialog"]');
   const active = [];
@@ -358,7 +367,23 @@ function getActiveFbDialogs() {
     if (d.hasAttribute("data-ffe-login-wall") || d.getAttribute("aria-hidden") === "true") continue;
     if (d.closest('[aria-hidden="true"], [inert]')) continue;
     const st = window.getComputedStyle(d);
-    if (st.display === "none" || st.visibility === "hidden") continue;
+    if (st.display === "none" || st.visibility === "hidden" || st.pointerEvents === "none") continue;
+    if (parseFloat(st.opacity) === 0) continue;
+    const aria = (d.getAttribute("aria-label") || "").trim();
+    const isModal = d.getAttribute("aria-modal") === "true";
+    // 排除 Messenger 聊天浮窗、通知下拉選單等非全螢幕模態浮層
+    if (!isModal && aria && NON_MODAL_DIALOG_ARIA_RE.test(aria)) continue;
+    const rect = d.getBoundingClientRect();
+    // 若在真實瀏覽器中有排版幾何（非 jsdom 全 0 環境），過濾極小或不在畫面的殘留 dialog
+    const hasLayout = (window.innerWidth || 0) > 0 && (rect.width > 0 || rect.height > 0);
+    if (hasLayout) {
+      if (rect.width <= 1 || rect.height <= 1) continue;
+      if (rect.bottom <= 0 || rect.top >= window.innerHeight || rect.right <= 0 || rect.left >= window.innerWidth) continue;
+      // 右下角貼底且高度偏低的聊天視窗排除
+      if (!isModal && rect.left > window.innerWidth * 0.55 && rect.height < window.innerHeight * 0.65) continue;
+    } else if (!isModal && d.querySelectorAll("div[role='article'], form, [data-ad-rendering-role='story_message'], [role='button']").length === 0) {
+      continue;
+    }
     active.push(d);
   }
   return active;
@@ -372,12 +397,19 @@ function isBackgroundFeedElement(el) {
   if (el.closest("[aria-posinset]") && document.querySelectorAll("[aria-posinset]").length > 1) return true;
   return false;
 }
-const SEE_MORE_TEXT_RE = /^(?:[….·\s]*)(查看更多|顯示更多|展开更多|显示更多|See more|Show more)(?:[….·\s]*)$/i;
+const SEE_MORE_TEXT_RE = /^(?:[….·\s]*)(查看更多|顯示更多|展开更多|显示更多|閱讀更多|阅读更多|See more|Show more)(?:[….·\s]*)$/i;
+function isSeeMoreRoleCandidate(el) {
+  if (!el || el.nodeType !== 1) return false;
+  if (el.matches(CONFIG.SEE_MORE_SELECTOR)) return true;
+  if (el.getAttribute("role") === "button" && (el.tagName === "DIV" || el.tagName === "SPAN")) return true;
+  return false;
+}
 function isPostSeeMore(el) {
-  if (!el || el.nodeType !== 1 || !el.matches(CONFIG.SEE_MORE_SELECTOR)) return false;
+  if (!isSeeMoreRoleCandidate(el)) return false;
   if (isHiddenOrInert(el) || isNavigationLinkElement(el)) return false;
   if (inCommentScope(el)) return false;
   if (el.closest(CONFIG.POST_HEADER_SELECTOR)) return false;
+  if (el.closest(".ww-rail, .ffe-drawer, #ffe-settings-modal")) return false;
   const txt = (el.textContent || "").trim();
   if (!txt || txt.length > 20 || !SEE_MORE_TEXT_RE.test(txt)) return false;
   if (el.closest(CONFIG.STORY_MSG_SELECTOR)) return true;
@@ -547,18 +579,115 @@ function hasSponsorChip(root) {
   if (!meta.querySelector(CONFIG.LABEL_CHIP_SELECTOR)) return false;
   return !!findHideButton(root);
 }
-function evalAd(root) {
-  let v = !!root.querySelector(CONFIG.AD_HARD_SELECTOR);
-  if (!v && !hasOrganicTime(root)) {
-    v = hasIndexedAdRole(root);
-    if (!v) v = hasSponsorChip(root);
-    if (!v && CONFIG.HIDE_SUGGESTED) v = !!root.querySelector(CONFIG.SUGGEST_ITEM_SELECTOR);
-    if (!v && CONFIG.HIDE_UNLABELED) {
-      v = !!root.querySelector(CONFIG.CLIPPED_LABEL_SELECTOR) && !!findHideButton(root);
+const SPONSORED_TEXT_RE = /^(?:贊助|赞助|赞助内容|Sponsored|Publicidad|Sponsorisé|Gesponsert|広告|Patrocinado)$/i;
+const SUGGESTED_HEADER_RE = /^(?:為你推薦|为你推荐|Suggested for you|為你推薦的貼文|为你推荐的帖子|推薦給你的內容|你可能也會喜歡|You might also like)$/i;
+const SUGGESTED_FOLLOW_RE = /^(?:追蹤|追踪|Follow|加入|Join)$/i;
+
+function isObfuscatedHiddenNode(el) {
+  if (!el || el.nodeType !== 1) return false;
+  const st = window.getComputedStyle(el);
+  if (st.display === "none" || st.visibility === "hidden") return true;
+  if (parseFloat(st.opacity) === 0) return true;
+  const fs = parseFloat(st.fontSize);
+  if (!Number.isNaN(fs) && fs === 0) return true;
+  if (st.position === "absolute" && (st.top === "-9999px" || st.left === "-9999px" || st.overflow === "hidden")) {
+    const r = el.getBoundingClientRect();
+    if ((r.width > 0 || r.height > 0) && (r.width <= 1 || r.height <= 1)) return true;
+    const inline = el.getAttribute("style") || "";
+    if (/display\s*:\s*none|font-size\s*:\s*0|opacity\s*:\s*0|top\s*:\s*-\d{3,}|left\s*:\s*-\d{3,}/i.test(inline)) return true;
+  }
+  return false;
+}
+
+function extractVisibleText(el, depth = 0) {
+  if (!el || depth > 8) return "";
+  if (el.nodeType === 3) return el.nodeValue || "";
+  if (el.nodeType !== 1) return "";
+  if (isObfuscatedHiddenNode(el)) return "";
+  // 若有子元素，逐一收集非隱藏子節點文字（破除 FB 拆字干擾 span）
+  let out = "";
+  const children = el.childNodes;
+  for (let i = 0; i < children.length; i++) {
+    out += extractVisibleText(children[i], depth + 1);
+  }
+  return out;
+}
+
+function hasVisibleSponsoredLabel(root) {
+  if (!root || !root.isConnected) return false;
+  // 1. 直接檢查 aria-label
+  const ariaNodes = root.querySelectorAll('a[aria-label], span[aria-label], div[role="button"][aria-label]');
+  for (let i = 0; i < ariaNodes.length && i < 24; i++) {
+    const lbl = (ariaNodes[i].getAttribute("aria-label") || "").trim();
+    if (lbl && lbl.length <= 24 && SPONSORED_TEXT_RE.test(lbl)) return true;
+  }
+  // 2. 檢查貼文標頭／Meta 區域中的可視文字（支援 FB 拆字干擾 span 還原）
+  const scopes = [];
+  const meta = root.querySelector(CONFIG.META_ROW_SELECTOR);
+  if (meta) scopes.push(meta);
+  const headers = root.querySelectorAll('a[role="link"], a[href], span[dir="auto"], div[role="button"]');
+  const limit = Math.min(headers.length, 32);
+  for (let i = 0; i < limit; i++) {
+    const el = headers[i];
+    if (el.closest(CONFIG.STORY_MSG_SELECTOR)) continue;
+    if (inCommentScope(el)) continue;
+    const raw = (el.textContent || "").trim();
+    if (!raw || raw.length > 64) continue;
+    if (SPONSORED_TEXT_RE.test(raw)) return true;
+    // 僅對含多層子 span 或特定混淆結構的短標籤做可視文字還原，節省計算
+    if (el.querySelector("span, b")) {
+      const visible = extractVisibleText(el).replace(/[\s\u200B-\u200D\uFEFF·•]+/g, "");
+      if (visible && visible.length <= 20 && SPONSORED_TEXT_RE.test(visible)) return true;
     }
   }
-  return v;
+  for (let i = 0; i < scopes.length; i++) {
+    const visible = extractVisibleText(scopes[i]).replace(/[\s\u200B-\u200D\uFEFF·•]+/g, "");
+    if (visible && visible.length <= 24 && SPONSORED_TEXT_RE.test(visible)) return true;
+  }
+  return false;
 }
+
+function evalSponsored(root) {
+  if (!root || !root.isConnected) return false;
+  if (root.querySelector(CONFIG.AD_HARD_SELECTOR)) return true;
+  if (hasVisibleSponsoredLabel(root)) return true;
+  if (!hasOrganicTime(root)) {
+    if (hasIndexedAdRole(root)) return true;
+    if (hasSponsorChip(root)) return true;
+    if (CONFIG.HIDE_UNLABELED && root.querySelector(CONFIG.CLIPPED_LABEL_SELECTOR) && findHideButton(root)) return true;
+  }
+  return false;
+}
+
+function evalSuggested(root) {
+  if (!root || !root.isConnected) return false;
+  if (root.querySelector(CONFIG.SUGGEST_ITEM_SELECTOR)) return true;
+  // 1. 檢查貼文頂部「為你推薦 / Suggested for you」標頭文字
+  const headerTexts = root.querySelectorAll('span[dir="auto"], div[dir="auto"]');
+  const limit = Math.min(headerTexts.length, 16);
+  for (let i = 0; i < limit; i++) {
+    const el = headerTexts[i];
+    if (el.closest(CONFIG.STORY_MSG_SELECTOR) || inCommentScope(el)) continue;
+    const txt = (el.textContent || "").trim();
+    if (txt && txt.length <= 28 && SUGGESTED_HEADER_RE.test(txt)) return true;
+  }
+  // 2. 檢查作者標題欄旁的「追蹤 / 加入」按鈕（僅限標頭區，避免誤殺內文）
+  const headerArea = root.querySelector(CONFIG.POST_HEADER_SELECTOR);
+  if (headerArea) {
+    const headerRow = headerArea.parentElement || headerArea;
+    const actionBtns = headerRow.querySelectorAll('div[role="button"], span[role="button"], a[role="link"]');
+    for (let i = 0; i < actionBtns.length && i < 8; i++) {
+      const txt = (actionBtns[i].textContent || "").trim();
+      if (txt && txt.length <= 12 && SUGGESTED_FOLLOW_RE.test(txt)) return true;
+    }
+  }
+  return false;
+}
+
+function evalAd(root) {
+  return evalSponsored(root);
+}
+
 function adInfo(root) {
   const t = performance.now();
   let info = adCache.get(root);
@@ -567,14 +696,34 @@ function adInfo(root) {
     adCache.set(root, info);
   }
   if (!info.v && t - info.t >= CONFIG.AD_CACHE_TTL) {
-    info.v = evalAd(root);
+    info.v = evalSponsored(root);
     info.t = t;
   }
   return info;
 }
+
+function suggestedInfo(root) {
+  const t = performance.now();
+  let info = suggestedCache.get(root);
+  if (!info) {
+    info = { first: t, t: -1e9, v: false };
+    suggestedCache.set(root, info);
+  }
+  if (!info.v && t - info.t >= CONFIG.AD_CACHE_TTL) {
+    info.v = evalSuggested(root);
+    info.t = t;
+  }
+  return info;
+}
+
 function isAdRoot(root) {
   if (!root) return false;
   return adInfo(root).v;
+}
+
+function isSuggestedRoot(root) {
+  if (!root) return false;
+  return suggestedInfo(root).v;
 }
 function isOrganicReady(root) {
   if (!root || !root.isConnected) return false;
@@ -1116,6 +1265,7 @@ function occupiedByControl(target) {
   /* === MODULE: src/modules/hover_video.js === */
   const hoveredVideos = new WeakSet();
   const manualPlayingVideos = new WeakSet();
+  const VIDEO_CONTROL_EXCLUDE = 'button, [role="button"], [role="slider"], [role="menuitem"], a, input, textarea';
 
   function isFeedHoverVideoTarget(v) {
     if (!state.buttons.hoverPlayVideo || !v || v.tagName !== "VIDEO" || !v.isConnected) return false;
@@ -1130,9 +1280,9 @@ function occupiedByControl(target) {
     if (target.tagName === "VIDEO") return target;
     const direct = target.closest("video");
     if (direct) return direct;
-    // Facebook 影片外層常有一層透明點擊覆蓋層，往上找 5 層內的專屬影片容器
+    // Facebook 影片外層常有多層透明點擊覆蓋層，往上找 8 層內的專屬影片容器
     let node = target;
-    for (let i = 0; i < 5 && node && node !== document.body; i++) {
+    for (let i = 0; i < 8 && node && node !== document.body; i++) {
       if (node.matches && node.matches('[role="article"], [aria-posinset]')) break;
       const vids = node.querySelectorAll ? node.querySelectorAll("video") : null;
       if (vids && vids.length === 1) return vids[0];
@@ -1141,24 +1291,22 @@ function occupiedByControl(target) {
     return null;
   }
 
-  let activeHoverVideo = null;
-
-  function handleHoverVideoPlay(e) {
-    const v = e.target;
-    if (!isFeedHoverVideoTarget(v)) return;
-    if (!hoveredVideos.has(v) && !manualPlayingVideos.has(v)) {
+  function findVideoAtPoint(x, y, fallbackTarget) {
+    if (typeof document.elementsFromPoint === "function" && x >= 0 && y >= 0) {
       try {
-        v.pause();
+        const stack = document.elementsFromPoint(x, y);
+        for (let i = 0; i < stack.length; i++) {
+          if (stack[i] && stack[i].tagName === "VIDEO") return stack[i];
+        }
       } catch {}
     }
+    return findVideoForPointerTarget(fallbackTarget);
   }
 
-  function handleHoverVideoPointerMove(e) {
-    if (!state.buttons.hoverPlayVideo || !state.isActivePage) return;
-    const hitVideo = findVideoForPointerTarget(e.target);
-    const validVideo = hitVideo && isFeedHoverVideoTarget(hitVideo) ? hitVideo : null;
-    if (validVideo === activeHoverVideo) return;
+  let activeHoverVideo = null;
 
+  function setHoverVideoTarget(validVideo) {
+    if (validVideo === activeHoverVideo) return;
     // 離開前一支懸浮影片
     if (activeHoverVideo) {
       hoveredVideos.delete(activeHoverVideo);
@@ -1169,7 +1317,6 @@ function occupiedByControl(target) {
       }
       activeHoverVideo = null;
     }
-
     // 進入新懸浮影片
     if (validVideo) {
       activeHoverVideo = validVideo;
@@ -1183,10 +1330,55 @@ function occupiedByControl(target) {
     }
   }
 
+  function handleHoverVideoPlay(e) {
+    const v = e.target;
+    if (!isFeedHoverVideoTarget(v)) return;
+    if (!hoveredVideos.has(v) && !manualPlayingVideos.has(v)) {
+      try {
+        v.pause();
+      } catch {}
+    }
+  }
+
+  function handleHoverVideoPointerMove(e) {
+    if (e && typeof e.clientX === "number" && typeof e.clientY === "number") {
+      lastPointer.x = e.clientX;
+      lastPointer.y = e.clientY;
+    }
+    if (!state.buttons.hoverPlayVideo || !state.isActivePage) return;
+    const hitVideo = findVideoAtPoint(lastPointer.x, lastPointer.y, e.target);
+    const validVideo = hitVideo && isFeedHoverVideoTarget(hitVideo) ? hitVideo : null;
+    setHoverVideoTarget(validVideo);
+  }
+
+  function reconcileHoverVideoOnScroll() {
+    if (!state.buttons.hoverPlayVideo || !state.isActivePage) return;
+    if (activeHoverVideo && !activeHoverVideo.isConnected) {
+      activeHoverVideo = null;
+    }
+    if (lastPointer.x >= 0 && lastPointer.y >= 0) {
+      const hitVideo = findVideoAtPoint(lastPointer.x, lastPointer.y, null);
+      const validVideo = hitVideo && isFeedHoverVideoTarget(hitVideo) ? hitVideo : null;
+      setHoverVideoTarget(validVideo);
+    } else if (activeHoverVideo) {
+      const r = activeHoverVideo.getBoundingClientRect();
+      const vh = window.innerHeight || 900;
+      if (r.bottom <= 0 || r.top >= vh) {
+        setHoverVideoTarget(null);
+      }
+    }
+  }
+
   function handleHoverVideoClick(e) {
     if (!state.buttons.hoverPlayVideo || !state.isActivePage) return;
-    const v = findVideoForPointerTarget(e.target);
+    if (e && e.isTrusted === false) return;
+    const target = e.target;
+    if (!target || target.nodeType !== 1) return;
+    // 點擊靜音鈕、進度條、全螢幕、設定按鈕等不切換手動播放鎖定
+    if (target.closest(VIDEO_CONTROL_EXCLUDE)) return;
+    const v = findVideoForPointerTarget(target);
     if (!v || !isFeedHoverVideoTarget(v)) return;
+    // 依點擊後之影片意圖同步鎖定狀態（若原在手動鎖定中則解除，否則鎖定）
     if (manualPlayingVideos.has(v)) {
       manualPlayingVideos.delete(v);
     } else {
@@ -1217,6 +1409,8 @@ function occupiedByControl(target) {
   const SPEED_MAX = 3.0;
   const SPEED_STEP = 0.25;
   const SEEK_SECONDS = 5;
+  const guardingSpeed = new WeakSet();
+  const reelPausedAtEnd = new WeakMap();
 
   function clampSpeed(val) {
     const stepped = Math.round(val / SPEED_STEP) * SPEED_STEP;
@@ -1225,11 +1419,16 @@ function occupiedByControl(target) {
 
   function applySpeedTo(v) {
     if (!v || v.tagName !== "VIDEO" || !v.isConnected) return;
+    if (guardingSpeed.has(v)) return;
     const target = state.buttons.speed ? clampSpeed(state.settings.playbackRate) : 1.0;
     if (Math.abs(v.playbackRate - target) > 0.01) {
+      guardingSpeed.add(v);
       try {
         v.playbackRate = target;
-      } catch {}
+      } catch {
+      } finally {
+        guardingSpeed.delete(v);
+      }
     }
   }
 
@@ -1257,18 +1456,34 @@ function occupiedByControl(target) {
 
   function findPrimaryVideo() {
     if (!document.body) return null;
+    // 0. 若游標正懸浮在某支可見影片上，最優先鎖定該影片
+    if (typeof activeHoverVideo !== "undefined" && activeHoverVideo && activeHoverVideo.isConnected) {
+      const hr = activeHoverVideo.getBoundingClientRect();
+      if (hr.width > 40 && hr.height > 40 && hr.bottom > 0 && hr.top < (window.innerHeight || 900)) {
+        return activeHoverVideo;
+      }
+    }
     const list = Array.from(document.querySelectorAll("video")).filter((v) => v.isConnected);
     if (!list.length) return null;
     const vh = window.innerHeight || 900;
     const vw = window.innerWidth || 1440;
-    // 1. 優先挑選視口內正在播放的影片
+    const cx = vw / 2;
+    const cy = vh / 2;
+    // 1. 優先挑選視口內正在播放且最接近視口中心的影片
+    let bestPlaying = null;
+    let bestPlayingDist = Infinity;
     for (let i = 0; i < list.length; i++) {
       const v = list[i];
       const r = v.getBoundingClientRect();
       if (!v.paused && r.width > 40 && r.height > 40 && r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw) {
-        return v;
+        const dist = Math.hypot(r.left + r.width / 2 - cx, r.top + r.height / 2 - cy);
+        if (dist < bestPlayingDist) {
+          bestPlayingDist = dist;
+          bestPlaying = v;
+        }
       }
     }
+    if (bestPlaying) return bestPlaying;
     // 2. 退而求其次挑選視口內面積最大的可見影片
     let best = null;
     let bestArea = 0;
@@ -1315,24 +1530,67 @@ function occupiedByControl(target) {
     }
   }
 
+  function getVideoSrcKey(v) {
+    if (v && typeof v.currentSrc === "string" && v.currentSrc.length > 0) return v.currentSrc;
+    if (v && typeof v.src === "string" && v.src.length > 0) return v.src;
+    return "__active_reel__";
+  }
+
   function handleReelTimeUpdateForPause(e) {
     if (!state.buttons.reelPauseOnEnd) return;
     const v = e.target;
     if (!v || v.tagName !== "VIDEO" || !isReelContext(v)) return;
     if (v.loop) v.loop = false;
-    // 部分 FB Reels 會透過 JS 自行在結尾前跳回 0，於最後 0.25s 提前安全暫停
-    if (Number.isFinite(v.duration) && v.duration > 1 && v.currentTime >= v.duration - 0.25 && !v.paused) {
-      try {
-        v.pause();
-      } catch {}
+    const srcKey = getVideoSrcKey(v);
+    // 若已正常回到開頭重播，解除結尾暫停標記
+    if (v.currentTime < 0.5 && reelPausedAtEnd.get(v) === srcKey) {
+      reelPausedAtEnd.delete(v);
     }
+    // 動態結尾提前暫停區間（對抗長時運行瀏覽器 timeupdate 降頻）
+    if (Number.isFinite(v.duration) && v.duration > 1) {
+      const margin = Math.min(0.4, Math.max(0.25, v.duration * 0.02));
+      if (v.currentTime >= v.duration - margin && !v.paused && reelPausedAtEnd.get(v) !== srcKey) {
+        reelPausedAtEnd.set(v, srcKey);
+        try {
+          v.pause();
+        } catch {}
+      }
+    }
+  }
+
+  function handleReelEndedForPause(e) {
+    if (!state.buttons.reelPauseOnEnd) return;
+    const v = e.target;
+    if (!v || v.tagName !== "VIDEO" || !isReelContext(v)) return;
+    if (v.loop) v.loop = false;
+    reelPausedAtEnd.set(v, getVideoSrcKey(v));
+    try {
+      if (!v.paused) v.pause();
+    } catch {}
   }
 
   function handleMediaPlayEvent(e) {
     const v = e.target;
     if (!v || v.tagName !== "VIDEO") return;
-    applySpeedTo(v);
+    // 若使用者在 Reels 播完暫停後手動重播，自動歸零避免立即被結尾區間再次鎖死
+    if (state.buttons.reelPauseOnEnd && isReelContext(v)) {
+      const srcKey = getVideoSrcKey(v);
+      if (reelPausedAtEnd.get(v) === srcKey && Number.isFinite(v.duration) && v.duration > 1 && v.currentTime >= v.duration - 0.5) {
+        reelPausedAtEnd.delete(v);
+        try {
+          v.currentTime = 0;
+        } catch {}
+      }
+    }
+    if (state.buttons.speed) applySpeedTo(v);
     applyReelLoopPolicyTo(v);
+  }
+
+  function handleMediaRateGuard(e) {
+    if (!state.isActivePage || !state.buttons.speed) return;
+    const v = e.target;
+    if (!v || v.tagName !== "VIDEO") return;
+    applySpeedTo(v);
   }
 
   function handleMediaHotkeys(e) {
@@ -1346,6 +1604,7 @@ function occupiedByControl(target) {
     if (e.key === "[" || e.key === "]") {
       adjustPlaybackSpeed(e.key === "]" ? SPEED_STEP : -SPEED_STEP);
       e.preventDefault();
+      if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
       return;
     }
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
@@ -1358,6 +1617,7 @@ function occupiedByControl(target) {
         v.currentTime = nextTime;
       } catch {}
       e.preventDefault();
+      if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
     }
   }
 
@@ -1375,9 +1635,33 @@ function occupiedByControl(target) {
     return Array.from(new Set(tokens));
   }
 
+  function resolveFilterCardRoot(node) {
+    if (!node || !node.isConnected) return null;
+    if (node.closest('[role="dialog"]')) return null;
+    const card =
+      node.closest("[aria-posinset]") ||
+      node.closest(CONFIG.FLEX_ITEM_SELECTOR) ||
+      node.closest('div[role="feed"] > div') ||
+      node;
+    if (!card || card === document.body || card.getAttribute("role") === "feed" || card.getAttribute("role") === "main") {
+      return node;
+    }
+    return card;
+  }
+
   function matchExtraContentFilter(root, keywords) {
     if (!root || !root.isConnected) return null;
     if (root.closest('[role="dialog"]')) return null;
+
+    // 0a. 贊助文獨立過濾（方案 A：0ms CSS 直接隱藏）
+    if (state.buttons.adHide && isAdRoot(root)) {
+      return "sponsored";
+    }
+
+    // 0b. 推薦貼文獨立過濾（為你推薦 / 追蹤 / 加入，方案 A：0ms CSS 直接隱藏）
+    if (state.buttons.hideSuggested && isSuggestedRoot(root)) {
+      return "suggested";
+    }
 
     // 1. Meta AI 提示卡片或 AI 標記推薦
     if (state.buttons.hideMetaAI) {
@@ -1409,11 +1693,22 @@ function occupiedByControl(target) {
 
   function applyExtraContentFilters() {
     if (!document.body) return 0;
-    const anyEnabled = state.buttons.hideMetaAI || state.buttons.hidePYMK || state.buttons.keywordFilter;
+    const anyEnabled =
+      state.buttons.adHide ||
+      state.buttons.hideSuggested ||
+      state.buttons.hideMetaAI ||
+      state.buttons.hidePYMK ||
+      state.buttons.keywordFilter;
     const keywords = state.buttons.keywordFilter ? parseKeywordBlacklist() : [];
+    const hasEffectiveFilter =
+      state.buttons.adHide ||
+      state.buttons.hideSuggested ||
+      state.buttons.hideMetaAI ||
+      state.buttons.hidePYMK ||
+      (state.buttons.keywordFilter && keywords.length > 0);
 
     // 若全部過濾皆關閉，還原先前被標記的貼文
-    if (!anyEnabled || (state.buttons.keywordFilter && !state.buttons.hideMetaAI && !state.buttons.hidePYMK && keywords.length === 0)) {
+    if (!anyEnabled || !hasEffectiveFilter) {
       const marked = document.querySelectorAll('[data-ffe-filtered="1"][data-ffe-filter-reason]');
       for (let i = 0; i < marked.length; i++) {
         marked[i].removeAttribute("data-ffe-filtered");
@@ -1423,14 +1718,23 @@ function occupiedByControl(target) {
     }
 
     let hiddenCount = 0;
-    const candidates = new Set(postRoots);
-    const articles = document.querySelectorAll('div[role="main"] [aria-posinset], div[role="main"] div[role="article"]');
+    const candidates = new Set();
+    for (const r of postRoots) {
+      const card = resolveFilterCardRoot(r);
+      if (card) candidates.add(card);
+    }
+    const articles = document.querySelectorAll(
+      'div[role="main"] [aria-posinset], div[role="main"] div[role="article"], div[role="feed"] > div',
+    );
     for (let i = 0; i < articles.length; i++) {
-      candidates.add(articles[i]);
+      const card = resolveFilterCardRoot(articles[i]);
+      if (card) candidates.add(card);
     }
 
     for (const root of candidates) {
       if (!root || !root.isConnected) continue;
+      // 跳過極小或純空容器（避免誤標載入骨架）
+      if (root.childElementCount === 0 && !(root.textContent || "").trim()) continue;
       const reason = matchExtraContentFilter(root, keywords);
       if (reason) {
         root.setAttribute("data-ffe-filtered", "1");
@@ -1664,7 +1968,7 @@ function handleCommentSortHotkey(e) {
   }
   function registerRoot(root) {
     if (!root || root.nodeType !== 1 || !root.isConnected) return;
-    const selector = state.buttons.volume ? SCAN_WITH_VIDEO : INTERACTIVE_SELECTOR;
+    const selector = SCAN_WITH_VIDEO;
     if (root.matches(selector)) handleScanHit(root);
     const list = root.querySelectorAll(selector);
     for (let i = 0; i < list.length; i++) handleScanHit(list[i]);
@@ -1674,7 +1978,7 @@ function handleCommentSortHotkey(e) {
   function seedInteractives() {
     if (!state.isActivePage) return;
     setupInteractiveObserver();
-    const list = document.querySelectorAll(state.buttons.volume ? SCAN_WITH_VIDEO : INTERACTIVE_SELECTOR);
+    const list = document.querySelectorAll(SCAN_WITH_VIDEO);
     for (let i = 0; i < list.length; i++) handleScanHit(list[i]);
   }
   function drainRoots() {
@@ -1692,7 +1996,8 @@ function handleCommentSortHotkey(e) {
     }
   }
   function maybePrune(t) {
-    if (observedInteractives.size <= CONFIG.MAX_OBSERVED && t - state.lastPruneTime < CONFIG.PRUNE_INTERVAL_MS) return;
+    // 強制遵守時間間隔節流，避免長時運行 observedInteractives 超過門檻時每次 pump() 都全表掃描拖垮主執行緒
+    if (t - state.lastPruneTime < CONFIG.PRUNE_INTERVAL_MS) return;
     state.lastPruneTime = t;
     const io = resources.observers.interactive;
     for (const el of observedInteractives) {
@@ -1718,7 +2023,6 @@ function handleCommentSortHotkey(e) {
     for (const v of resources.videos) {
       if (!v.isConnected) resources.videos.delete(v);
     }
-    trimSet(resources.videos, CONFIG.MAX_VIDEO_CACHE);
     trimSet(expandedPostKeys, CONFIG.MAX_EXPANDED_KEYS);
     trimSet(postRoots, CONFIG.MAX_POST_ROOTS);
   }
@@ -1753,37 +2057,59 @@ function handleCommentSortHotkey(e) {
     return clicked;
   }
 
+  const guardingVolume = new WeakSet();
   function applyVolumeTo(v) {
+    if (!v || v.tagName !== "VIDEO" || !v.isConnected) return;
     const vol = state.settings.volume;
-    if (v.volume !== vol) v.volume = vol;
+    if (Math.abs(v.volume - vol) > 0.01) {
+      guardingVolume.add(v);
+      try {
+        v.volume = vol;
+      } catch {
+      } finally {
+        guardingVolume.delete(v);
+      }
+    }
   }
   function adoptVideo(v) {
-    if (!state.buttons.volume || !v || !v.isConnected) return;
+    if (!v || v.tagName !== "VIDEO" || !v.isConnected) return;
     resources.videos.add(v);
     if (resources.videos.size > CONFIG.MAX_VIDEO_CACHE) {
       for (const item of resources.videos) {
         if (!item.isConnected) resources.videos.delete(item);
-        if (resources.videos.size <= CONFIG.MAX_VIDEO_CACHE) break;
       }
-      trimSet(resources.videos, CONFIG.MAX_VIDEO_CACHE);
     }
-    applyVolumeTo(v);
+    if (state.buttons.volume) applyVolumeTo(v);
+    if (typeof applySpeedTo === "function" && state.buttons.speed) applySpeedTo(v);
+    if (typeof applyReelLoopPolicyTo === "function" && state.buttons.reelPauseOnEnd) applyReelLoopPolicyTo(v);
   }
   function refreshVideoList() {
-    if (!state.isActivePage || !state.buttons.volume) return;
+    if (!state.isActivePage || !document.body) return;
     const list = document.querySelectorAll("video");
     for (let i = 0; i < list.length; i++) adoptVideo(list[i]);
   }
   function processAllVideos() {
+    if (document.body) {
+      const list = document.querySelectorAll("video");
+      for (let i = 0; i < list.length; i++) {
+        if (list[i].isConnected) {
+          resources.videos.add(list[i]);
+          applyVolumeTo(list[i]);
+        }
+      }
+    }
     for (const v of resources.videos) {
       if (v.isConnected) applyVolumeTo(v);
+      else resources.videos.delete(v);
     }
   }
   function handleVideoPlay(e) {
-    if (!state.isActivePage || !state.buttons.volume) return;
+    if (!state.isActivePage) return;
     const v = e.target;
     if (!v || v.tagName !== "VIDEO") return;
-    adoptVideo(v);
+    if (state.buttons.volume && !guardingVolume.has(v)) {
+      adoptVideo(v);
+    }
   }
   function getLikeButtonId(button) {
     if (!button) return null;
@@ -1815,39 +2141,66 @@ function handleCommentSortHotkey(e) {
     }
     return scope.getAttribute("aria-pressed") === "true" || scope.parentElement?.getAttribute("aria-pressed") === "true";
   }
+  const SEE_MORE_MAX_ATTEMPTS = 3;
+  const SEE_MORE_RETRY_GAP_MS = 600;
   function trySeeMore(el) {
     if (!el || !el.isConnected) return false;
-    if (expandedSeeMore.has(el)) return false;
     if (isHashtagLink(el)) return false;
-    if (el.getAttribute("aria-expanded") === "true") return false;
+    if (el.getAttribute("aria-expanded") === "true") {
+      expandedSeeMore.add(el);
+      return false;
+    }
     const root = getPostRoot(el);
-    if (root && expandedRoots.has(root)) return false;
-    const keys = seeLockKeys(el, root);
-    if (!keys.length) return false;
-    for (let i = 0; i < keys.length; i++) {
-      if (expandedPostKeys.has(keys[i])) return false;
-    }
+    if (root && root.hasAttribute("data-ffe-filtered")) return false;
     const t = performance.now();
-    if (root) {
-      const last = seeClickAt.get(root);
-      if (last !== undefined && t - last < CONFIG.SEE_RETRY_MS) return false;
-      seeClickAt.set(root, t);
-      expandedRoots.add(root);
+    let rec = seeAttempts.get(el);
+    if (!rec) {
+      rec = { n: 0, t: -1e9 };
+      seeAttempts.set(el, rec);
     }
-    expandedSeeMore.add(el);
-    for (let i = 0; i < keys.length; i++) expandedPostKeys.add(keys[i]);
-    trimSet(expandedPostKeys, CONFIG.MAX_EXPANDED_KEYS);
+    if (rec.n >= SEE_MORE_MAX_ATTEMPTS) {
+      expandedSeeMore.add(el);
+      return false;
+    }
+    if (t - rec.t < SEE_MORE_RETRY_GAP_MS) return false;
+    rec.n++;
+    rec.t = t;
+    if (rec.n >= SEE_MORE_MAX_ATTEMPTS) {
+      expandedSeeMore.add(el);
+      if (root) expandedRoots.add(root);
+    }
     safeClick(el);
     return true;
   }
+  function collectSeeMoreCandidates() {
+    const out = new Set();
+    if (resources.observers.interactive) {
+      for (const el of visibleSeeMore) {
+        if (el && el.isConnected) out.add(el);
+      }
+    }
+    const queried = cachedQuery("seeMore", CONFIG.SEE_MORE_SELECTOR);
+    for (let i = 0; i < queried.length; i++) {
+      if (queried[i].isConnected) out.add(queried[i]);
+    }
+    // 語義保底掃描：避免 FB 微調混淆 class 導致漏抓「查看更多」
+    const semantic = document.querySelectorAll(
+      '[data-ad-rendering-role="story_message"] [role="button"], div[role="article"] [dir="auto"] [role="button"]',
+    );
+    for (let i = 0; i < semantic.length; i++) {
+      if (semantic[i].isConnected) out.add(semantic[i]);
+    }
+    return out;
+  }
   function expandNextPost() {
-    const list = resources.observers.interactive ? visibleSeeMore : cachedQuery("seeMore", CONFIG.SEE_MORE_SELECTOR);
+    const list = collectSeeMoreCandidates();
     const hasActiveDialog = getActiveFbDialogs().length > 0;
     let n = 0;
     for (const el of list) {
       if (hasActiveDialog && !el.closest('[role="dialog"]')) continue;
       if (!isPostSeeMore(el)) continue;
-      if (isAdRoot(getPostRoot(el))) continue;
+      const root = getPostRoot(el);
+      if (root && (root.hasAttribute("data-ffe-filtered") || isAdRoot(root))) continue;
       if (!trySeeMore(el)) continue;
       if (++n >= CONFIG.EXPAND_BATCH) break;
     }
@@ -1992,34 +2345,22 @@ function handleCommentSortHotkey(e) {
     }
     return false;
   }
-  function hideNextAd(t) {
-    if (getActiveFbDialogs().length > 0) return false;
-    for (const root of visiblePosts) {
-      if (!root.isConnected || isHiddenOrInert(root)) continue;
-      if (root.closest('[role="dialog"]')) continue;
-      if (!isAdRoot(root)) continue;
-      const last = adAttempts.get(root);
-      if (last !== undefined && t - last < CONFIG.AD_RETRY_MS) continue;
-      adAttempts.set(root, t);
-      const btn = findHideButton(root);
-      if (!btn) continue;
-      safeClick(btn);
-      return true;
-    }
-    return false;
+  function hideNextAd() {
+    // 方案 A：由 applyExtraContentFilters() 以 0ms CSS 直接隱藏贊助文與推薦貼文，不再模擬點擊 X 按鈕
+    return applyExtraContentFilters() > 0;
   }
   function runCycle() {
     if (!state.isActivePage || document.hidden) return;
     const t = performance.now();
-    if (state.buttons.adHide) {
-      if (visiblePosts.size) state.adPrimed = true;
-      if (hideNextAd(t)) state.lastAdHideAt = t;
+    if (state.buttons.adHide || state.buttons.hideSuggested) {
+      state.adPrimed = true;
+      if (hideNextAd()) state.lastAdHideAt = t;
     }
     if (state.buttons.autoLikePost) likeNextPost(t);
     pump(true);
   }
   function syncCycleTimer(runNow) {
-    const need = state.isActivePage && (state.buttons.autoLikePost || state.buttons.adHide);
+    const need = state.isActivePage && (state.buttons.autoLikePost || state.buttons.adHide || state.buttons.hideSuggested);
     if (need) {
       if (!resources.cycleTimer) resources.cycleTimer = setInterval(runCycle, CONFIG.CYCLE_MS);
       if (runNow) runCycle();
@@ -2166,21 +2507,18 @@ function handleCommentSortHotkey(e) {
     applyExtraContentFilters();
     markStoriesReelsBlocks();
     if (state.buttons.sanitizeLinks && document.body) sanitizeLinksInRoot(document.body);
-    if (state.buttons.adHide) {
-      if (visiblePosts.size) state.adPrimed = true;
-      if (t - state.lastAdHideAt >= CONFIG.CYCLE_MS && hideNextAd(t)) state.lastAdHideAt = t;
+    if (state.buttons.adHide || state.buttons.hideSuggested) {
+      state.adPrimed = true;
     }
     resolveUnlikeChecks(t);
     if (!isScrolling(t)) {
       flushPendingLike(t);
       if (state.buttons.allComments) switchToAllComments();
-      if ((state.buttons.postExpand || state.buttons.otherExpand) && (!state.buttons.adHide || state.adPrimed)) {
-        if (state.buttons.postExpand) expandNextPost();
-        if (state.buttons.otherExpand && t >= allCommentsHoldUntil) {
-          expandComments();
-          expandReplies();
-          expandMoreComments();
-        }
+      if (state.buttons.postExpand) expandNextPost();
+      if (state.buttons.otherExpand && t >= allCommentsHoldUntil) {
+        expandComments();
+        expandReplies();
+        expandMoreComments();
       }
     }
     maybePrune(t);
@@ -2288,7 +2626,7 @@ function handleCommentSortHotkey(e) {
       return {
         ariaLabel: "FB Feed Enhancer 進階設定",
         title: "⚙️ FB 動態牆增強器 — 進階設定",
-        subtitle: "v2.2.1 控制中心｜所有設定即時生效並自動儲存",
+        subtitle: "v2.3.0 控制中心｜所有設定即時生效並自動儲存",
         closeTitle: "關閉設定視窗",
         commentSectionTitle: "留言排序偏好與快捷鍵",
         commentSortLabel: "預設留言排序目標",
@@ -2328,6 +2666,8 @@ function handleCommentSortHotkey(e) {
           {
             title: "內容淨化與黑名單過濾",
             items: [
+              { key: "adHide", label: "隱藏動態牆「贊助文」（0ms 即時隱藏）", desc: "自動偵測贊助貼文（含拆字混淆標籤）並直接隱藏，無需模擬點擊 X" },
+              { key: "hideSuggested", label: "隱藏動態牆「推薦貼文」（為你推薦／追蹤／加入）", desc: "獨立過濾系統推薦的非追蹤來源貼文，與贊助文開關互不干擾" },
               { key: "hideMetaAI", label: "隱藏 Meta AI 提示與 AI 標記卡片", desc: "以非破壞方式隱藏 Meta AI 推薦與詢問卡片" },
               { key: "hidePYMK", label: "隱藏「你可能認識的人」區塊", desc: "過濾動態牆中的好友推薦卡片" },
               { key: "keywordFilter", label: "啟用自訂關鍵字黑名單過濾", desc: "命中下方關鍵字之貼文自動隱藏（不破壞捲動）" },
@@ -2339,7 +2679,7 @@ function handleCommentSortHotkey(e) {
     return {
       ariaLabel: "FB Feed Enhancer Advanced Settings",
       title: "⚙️ Facebook Feed Enhancer — Settings",
-      subtitle: "v2.2.1 Control Center | Changes apply immediately and auto-save",
+      subtitle: "v2.3.0 Control Center | Changes apply immediately and auto-save",
       closeTitle: "Close settings",
       commentSectionTitle: "Comment Sorting & Hotkeys",
       commentSortLabel: "Default comment sort target",
@@ -2379,6 +2719,8 @@ function handleCommentSortHotkey(e) {
         {
           title: "Content Filters & Keyword Blacklist",
           items: [
+            { key: "adHide", label: "Hide Sponsored posts (instant 0ms CSS filter)", desc: "Detects Sponsored ads (including split-span obfuscation) and hides immediately" },
+            { key: "hideSuggested", label: "Hide Suggested posts (Suggested for you / Follow / Join)", desc: "Independently filters algorithmic suggested posts apart from Sponsored ads" },
             { key: "hideMetaAI", label: "Hide Meta AI prompts & AI-labeled cards", desc: "Non-destructively hides Meta AI suggestion and prompt cards" },
             { key: "hidePYMK", label: 'Hide "People you may know" cards', desc: "Filters friend suggestion cards from the feed" },
             { key: "keywordFilter", label: "Enable custom keyword blacklist filter", desc: "Hides posts matching the keywords below without breaking scroll" },
@@ -2412,6 +2754,11 @@ function handleCommentSortHotkey(e) {
       if (state.buttons.removeLoginWall) applyLoginWallRemoval();
     } else if (key === "sanitizeLinks") {
       if (state.buttons.sanitizeLinks && document.body) sanitizeLinksInRoot(document.body);
+    } else if (key === "adHide" || key === "hideSuggested") {
+      const btn = document.getElementById(key === "adHide" ? "ffe-btn-ad-hide" : "ffe-btn-hide-suggested");
+      if (btn) updateButtonStyle(btn, state.buttons[key]);
+      updateCategoryDots();
+      applyExtraContentFilters();
     } else if (key === "hideMetaAI" || key === "hidePYMK" || key === "keywordFilter") {
       applyExtraContentFilters();
     }
@@ -2771,7 +3118,7 @@ function handleCommentSortHotkey(e) {
   function updateCategoryDots() {
     const map = {
       layout: state.buttons.sidebar || state.buttons.columns || state.buttons.height,
-      feed: state.buttons.preventRefresh || state.buttons.allComments || state.buttons.postExpand || state.buttons.otherExpand || state.buttons.adHide || state.buttons.like || state.buttons.autoLikePost || state.buttons.hoverPad,
+      feed: state.buttons.preventRefresh || state.buttons.allComments || state.buttons.postExpand || state.buttons.otherExpand || state.buttons.adHide || state.buttons.hideSuggested || state.buttons.like || state.buttons.autoLikePost || state.buttons.hoverPad,
       media: state.buttons.volume || state.buttons.speed || state.buttons.hoverPlayVideo || state.buttons.videoHotkeys || state.buttons.reelPauseOnEnd,
     };
     for (const [cat, hasOn] of Object.entries(map)) {
@@ -2939,13 +3286,17 @@ function handleCommentSortHotkey(e) {
     resources.expandBtn = expandBtn;
     const adHideBtn = createIconButton("🚫", "adHide", () => {
       seedInteractives();
-      if (state.buttons.adHide) {
-        state.adPrimed = false;
-        state.lastAdHideAt = -1e9;
-      }
-      syncCycleTimer(true);
+      applyExtraContentFilters();
+      syncSettingsModalValues();
+      syncCycleTimer(false);
       pump(true);
-    }, "自動隱藏廣告與推薦貼文 / Auto-hide ads every 4s");
+    }, "隱藏贊助文（0ms 直接過濾）/ Hide Sponsored posts (instant CSS)", "ffe-btn-ad-hide");
+    const hideSuggestedBtn = createIconButton("🧭", "hideSuggested", () => {
+      seedInteractives();
+      applyExtraContentFilters();
+      syncSettingsModalValues();
+      pump(true);
+    }, "隱藏推薦貼文（為你推薦／追蹤／加入）/ Hide Suggested posts (Follow/Join)", "ffe-btn-hide-suggested");
     const likeBtn = createIconButton("❤️", "like", () => { if (!state.buttons.like) state.pendingLike = null; }, "游標自動點讚 / Hover auto-like");
     resources.likeBtn = likeBtn;
     const autoLikePostBtn = createIconButton("👍", "autoLikePost", () => {
@@ -3081,6 +3432,7 @@ function handleCommentSortHotkey(e) {
       createDrawerCell([postExpandBtn]),
       createDrawerCell([expandBtn]),
       createDrawerCell([adHideBtn]),
+      createDrawerCell([hideSuggestedBtn]),
       createDrawerCell([likeBtn]),
       createDrawerCell([autoLikePostBtn]),
       createDrawerCell([hoverBtn, hoverControlGroup, padLabel]),
@@ -3134,15 +3486,18 @@ function handleCommentSortHotkey(e) {
     panel.appendChild(mediaCatBtn);
     panel.appendChild(settingsBtn);
 
-    // 點擊工具列與抽屜外部區域時自動收合抽屜
-    registerEventListener(document, "click", (e) => {
+    // 僅在使用者真實點擊工具列與抽屜外部區域時才收合抽屜（徹底忽略腳本自動點擊與非人類事件）
+    const handleOutsideDrawerPointer = (e) => {
       if (!resources.activeDrawer || suppressDrawerAutoClose) return;
+      if (e && e.isTrusted === false) return;
+      const path = typeof e.composedPath === "function" ? e.composedPath() : [];
       const target = e.target;
-      if (panel.contains(target)) return;
+      if (path.includes(panel) || (target && panel.contains(target))) return;
       const activeEl = resources.drawerContainers?.[resources.activeDrawer];
-      if (activeEl && activeEl.contains(target)) return;
+      if (activeEl && (path.includes(activeEl) || (target && activeEl.contains(target)))) return;
       closeAllDrawers();
-    });
+    };
+    registerEventListener(document, "pointerdown", handleOutsideDrawerPointer, { capture: true, passive: true });
 
     document.body.appendChild(panel);
     resources.panel = panel;
@@ -3390,19 +3745,30 @@ function handleCommentSortHotkey(e) {
     setupNavObserver();
     registerEventListener(window, "scroll", markScroll, { passive: true, capture: true });
     registerEventListener(window, "scroll", handleScrollUpRecovery, { passive: true, capture: true });
-    if (HAS_SCROLL_END) registerEventListener(window, "scrollend", markScrollEnd, { passive: true, capture: true });
+    registerEventListener(window, "scroll", reconcileHoverVideoOnScroll, { passive: true, capture: true });
+    if (HAS_SCROLL_END) {
+      registerEventListener(window, "scrollend", markScrollEnd, { passive: true, capture: true });
+      registerEventListener(window, "scrollend", reconcileHoverVideoOnScroll, { passive: true, capture: true });
+    }
     registerEventListener(document, "mouseover", handleMouseOver, { passive: true });
     registerEventListener(document, "pointermove", handleHoverVideoPointerMove, { passive: true });
     registerEventListener(document, "click", onClick, { passive: true });
     registerEventListener(document, "click", handleHoverVideoClick, { passive: true });
     registerEventListener(document, "click", handleLinkClickSanitize, { capture: true });
     registerEventListener(document, "keydown", handleCommentSortHotkey);
-    registerEventListener(document, "keydown", handleMediaHotkeys);
+    registerEventListener(document, "keydown", handleMediaHotkeys, { capture: true });
     registerEventListener(document, "play", handleVideoPlay, { passive: true, capture: true });
+    registerEventListener(document, "playing", handleVideoPlay, { passive: true, capture: true });
+    registerEventListener(document, "loadedmetadata", handleVideoPlay, { passive: true, capture: true });
+    registerEventListener(document, "volumechange", handleVideoPlay, { passive: true, capture: true });
     registerEventListener(document, "play", handleMediaPlayEvent, { passive: true, capture: true });
+    registerEventListener(document, "playing", handleMediaRateGuard, { passive: true, capture: true });
+    registerEventListener(document, "loadedmetadata", handleMediaRateGuard, { passive: true, capture: true });
+    registerEventListener(document, "ratechange", handleMediaRateGuard, { passive: true, capture: true });
     registerEventListener(document, "play", handleHoverVideoPlay, { capture: true });
     registerEventListener(document, "play", handleReelVideoEvent, { passive: true, capture: true });
     registerEventListener(document, "timeupdate", handleReelTimeUpdateForPause, { passive: true, capture: true });
+    registerEventListener(document, "ended", handleReelEndedForPause, { passive: true, capture: true });
     registerEventListener(document, "pause", handleReelVideoEvent, { passive: true, capture: true });
     registerEventListener(document, "ended", handleReelVideoEvent, { passive: true, capture: true });
     registerEventListener(document, "visibilitychange", onVisibility);

@@ -11,9 +11,33 @@
     return Array.from(new Set(tokens));
   }
 
+  function resolveFilterCardRoot(node) {
+    if (!node || !node.isConnected) return null;
+    if (node.closest('[role="dialog"]')) return null;
+    const card =
+      node.closest("[aria-posinset]") ||
+      node.closest(CONFIG.FLEX_ITEM_SELECTOR) ||
+      node.closest('div[role="feed"] > div') ||
+      node;
+    if (!card || card === document.body || card.getAttribute("role") === "feed" || card.getAttribute("role") === "main") {
+      return node;
+    }
+    return card;
+  }
+
   function matchExtraContentFilter(root, keywords) {
     if (!root || !root.isConnected) return null;
     if (root.closest('[role="dialog"]')) return null;
+
+    // 0a. 贊助文獨立過濾（方案 A：0ms CSS 直接隱藏）
+    if (state.buttons.adHide && isAdRoot(root)) {
+      return "sponsored";
+    }
+
+    // 0b. 推薦貼文獨立過濾（為你推薦 / 追蹤 / 加入，方案 A：0ms CSS 直接隱藏）
+    if (state.buttons.hideSuggested && isSuggestedRoot(root)) {
+      return "suggested";
+    }
 
     // 1. Meta AI 提示卡片或 AI 標記推薦
     if (state.buttons.hideMetaAI) {
@@ -45,11 +69,22 @@
 
   function applyExtraContentFilters() {
     if (!document.body) return 0;
-    const anyEnabled = state.buttons.hideMetaAI || state.buttons.hidePYMK || state.buttons.keywordFilter;
+    const anyEnabled =
+      state.buttons.adHide ||
+      state.buttons.hideSuggested ||
+      state.buttons.hideMetaAI ||
+      state.buttons.hidePYMK ||
+      state.buttons.keywordFilter;
     const keywords = state.buttons.keywordFilter ? parseKeywordBlacklist() : [];
+    const hasEffectiveFilter =
+      state.buttons.adHide ||
+      state.buttons.hideSuggested ||
+      state.buttons.hideMetaAI ||
+      state.buttons.hidePYMK ||
+      (state.buttons.keywordFilter && keywords.length > 0);
 
     // 若全部過濾皆關閉，還原先前被標記的貼文
-    if (!anyEnabled || (state.buttons.keywordFilter && !state.buttons.hideMetaAI && !state.buttons.hidePYMK && keywords.length === 0)) {
+    if (!anyEnabled || !hasEffectiveFilter) {
       const marked = document.querySelectorAll('[data-ffe-filtered="1"][data-ffe-filter-reason]');
       for (let i = 0; i < marked.length; i++) {
         marked[i].removeAttribute("data-ffe-filtered");
@@ -59,14 +94,23 @@
     }
 
     let hiddenCount = 0;
-    const candidates = new Set(postRoots);
-    const articles = document.querySelectorAll('div[role="main"] [aria-posinset], div[role="main"] div[role="article"]');
+    const candidates = new Set();
+    for (const r of postRoots) {
+      const card = resolveFilterCardRoot(r);
+      if (card) candidates.add(card);
+    }
+    const articles = document.querySelectorAll(
+      'div[role="main"] [aria-posinset], div[role="main"] div[role="article"], div[role="feed"] > div',
+    );
     for (let i = 0; i < articles.length; i++) {
-      candidates.add(articles[i]);
+      const card = resolveFilterCardRoot(articles[i]);
+      if (card) candidates.add(card);
     }
 
     for (const root of candidates) {
       if (!root || !root.isConnected) continue;
+      // 跳過極小或純空容器（避免誤標載入骨架）
+      if (root.childElementCount === 0 && !(root.textContent || "").trim()) continue;
       const reason = matchExtraContentFilter(root, keywords);
       if (reason) {
         root.setAttribute("data-ffe-filtered", "1");

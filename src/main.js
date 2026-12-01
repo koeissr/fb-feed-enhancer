@@ -208,19 +208,30 @@
     setupNavObserver();
     registerEventListener(window, "scroll", markScroll, { passive: true, capture: true });
     registerEventListener(window, "scroll", handleScrollUpRecovery, { passive: true, capture: true });
-    if (HAS_SCROLL_END) registerEventListener(window, "scrollend", markScrollEnd, { passive: true, capture: true });
+    registerEventListener(window, "scroll", reconcileHoverVideoOnScroll, { passive: true, capture: true });
+    if (HAS_SCROLL_END) {
+      registerEventListener(window, "scrollend", markScrollEnd, { passive: true, capture: true });
+      registerEventListener(window, "scrollend", reconcileHoverVideoOnScroll, { passive: true, capture: true });
+    }
     registerEventListener(document, "mouseover", handleMouseOver, { passive: true });
     registerEventListener(document, "pointermove", handleHoverVideoPointerMove, { passive: true });
     registerEventListener(document, "click", onClick, { passive: true });
     registerEventListener(document, "click", handleHoverVideoClick, { passive: true });
     registerEventListener(document, "click", handleLinkClickSanitize, { capture: true });
     registerEventListener(document, "keydown", handleCommentSortHotkey);
-    registerEventListener(document, "keydown", handleMediaHotkeys);
+    registerEventListener(document, "keydown", handleMediaHotkeys, { capture: true });
     registerEventListener(document, "play", handleVideoPlay, { passive: true, capture: true });
+    registerEventListener(document, "playing", handleVideoPlay, { passive: true, capture: true });
+    registerEventListener(document, "loadedmetadata", handleVideoPlay, { passive: true, capture: true });
+    registerEventListener(document, "volumechange", handleVideoPlay, { passive: true, capture: true });
     registerEventListener(document, "play", handleMediaPlayEvent, { passive: true, capture: true });
+    registerEventListener(document, "playing", handleMediaRateGuard, { passive: true, capture: true });
+    registerEventListener(document, "loadedmetadata", handleMediaRateGuard, { passive: true, capture: true });
+    registerEventListener(document, "ratechange", handleMediaRateGuard, { passive: true, capture: true });
     registerEventListener(document, "play", handleHoverVideoPlay, { capture: true });
     registerEventListener(document, "play", handleReelVideoEvent, { passive: true, capture: true });
     registerEventListener(document, "timeupdate", handleReelTimeUpdateForPause, { passive: true, capture: true });
+    registerEventListener(document, "ended", handleReelEndedForPause, { passive: true, capture: true });
     registerEventListener(document, "pause", handleReelVideoEvent, { passive: true, capture: true });
     registerEventListener(document, "ended", handleReelVideoEvent, { passive: true, capture: true });
     registerEventListener(document, "visibilitychange", onVisibility);

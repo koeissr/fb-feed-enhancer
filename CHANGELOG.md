@@ -1,5 +1,17 @@
 # Changelog
 
+## v2.3.0 (2026-12-01)
+
+### Added
+- **拆分「贊助文」與「推薦貼文」獨立過濾開關**：於 `⚡ 互動淨化` 抽屜與 `⚙️ 進階設定` 拆分為獨立的 `🚫 贊助文`（`adHide`）與 `🧭 推薦貼文`（`hideSuggested`）雙向同步開關，並支援拆字混淆 `<span>` 贊助標籤可視文字還原，採 0ms CSS 直接隱藏（`data-ffe-filtered="1"`）。
+- **改為黑名單路徑排除模式（`EXCLUDED_PATHS`）**：取代原本窄白名單，僅排除 `/messages/`、`/login`、`/checkpoint`、`/settings` 等非瀏覽頁，徹底解決切換至粉專主頁後工具列停機失效問題。
+
+### Fixed
+- **修復抽屜選單自動消失**：改掛 `document` capture 階段 `pointerdown` 並強制驗證 `e.isTrusted` 與 `composedPath()`，徹底免疫腳本合成點擊（`safeClick` 等），一律在使用者真實點擊外部區域時才收合。
+- **修復長時瀏覽後贊助文與查看更多全面失守**：強化 `getActiveFbDialogs()` 排除 Messenger 聊天浮窗、通知下拉選單與 0x0 殘留 dialog，並修復 `maybePrune()` 長時節點累積導致之主執行緒效能劣化。
+- **修復自動查看更多不穩定**：改為語義優先偵測，移除 `seeLockKeys` 為空直接放棄的限制，新增 3 次自動補點重試並解除與 `adPrimed` 的耦合。
+- **修復影片控制各項不穩定**：監聽 `volumechange`/`ratechange`/`playing`/`loadedmetadata` 抵抗 FB 播放器覆寫音量與倍速、移除 `MAX_VIDEO_CACHE` 硬截斷；懸浮播放改以 `elementsFromPoint()` 穿透覆蓋層並支援捲動校準與排除控制項點擊；快捷鍵改為 capture 階段防衝突；Reels 播完暫停補上 `ended` 雙重防線且支援手動重播歸零不死鎖。
+
 ## v2.2.2 (2026-11-24)
 
 ### Fixed
