@@ -4,7 +4,7 @@
 // @name:zh-TW   FB 動態牆增強器 (Facebook 淨化與多欄)
 // @name:zh-CN   FB 动态墙增强器 (Facebook 净化与多栏)
 // @namespace    https://github.com/koeissr/fb-feed-enhancer
-// @version      2.3.0
+// @version      2.3.1
 // @description  Facebook Cleaner & Feed Enhancer: Compact flyout drawer toolbar, multi-column layout with virtualization scroll fix, Feed hover-to-play video, bilingual settings modal, prevent auto-refresh, All/Newest comments + hotkeys, Reels title auto-hide, deep UI cleaner, guest login-wall & transparent overlay bypass, link sanitizer, Meta AI / PYMK & keyword blacklist filter. Based on "Facebook Worker's Wisdom DX" by Dxzy (MIT License).
 // @description:en     Facebook Cleaner & Feed Enhancer: Compact flyout drawer toolbar, multi-column layout with virtualization scroll fix, Feed hover-to-play video, bilingual settings modal, prevent auto-refresh, All/Newest comments + hotkeys, Reels title auto-hide, deep UI cleaner, guest login-wall & transparent overlay bypass, link sanitizer, Meta AI / PYMK & keyword blacklist filter. Based on "Facebook Worker's Wisdom DX" by Dxzy (MIT License).
 // @description:zh-TW  Facebook 淨化與動態牆增強器：精簡分類橫拉抽屜工具列、多欄化樣式（防回捲修復）、動態牆影片懸浮播放、雙語進階設定彈窗、防切分頁重整、所有/最新留言切換與快捷鍵、Reels 播放隱藏標題、介面深度淨化、訪客去登入牆與透明遮罩、外連網址淨化、Meta AI/推薦區塊與關鍵字黑名單過濾。改編自 Dxzy 之 Facebook Worker's Wisdom DX (MIT)。
@@ -902,7 +902,7 @@ function occupiedByControl(target) {
   }
 
   function wakeVirtualizedFeed() {
-    if (!state.isActivePage || !state.buttons.columns || document.hidden) return false;
+    if (!state.isActivePage || !state.buttons.columns || isDocumentTrulyHidden()) return false;
     const now = performance.now();
     if (now - lastWakeAt < 650) return false;
     if (!hasBlankVirtualizedCardInViewport()) return false;
@@ -1006,6 +1006,7 @@ function occupiedByControl(target) {
       const container = el.closest('[aria-posinset]') || el.closest('div[role="region"]');
       if (container && !container.closest('[role="dialog"]')) {
         container.setAttribute("data-ffe-stories-reels", "1");
+        if (typeof silenceBlockedVideosIn === "function") silenceBlockedVideosIn(container);
       }
     }
   }
@@ -1263,52 +1264,202 @@ function occupiedByControl(target) {
   }
 
   /* === MODULE: src/modules/hover_video.js === */
-  const hoveredVideos = new WeakSet();
-  const manualPlayingVideos = new WeakSet();
+  let hoveredVideos = new WeakSet();
+  let manualPlayingVideos = new WeakSet();
+  let endedPausedVideos = new WeakSet();
   const VIDEO_CONTROL_EXCLUDE = 'button, [role="button"], [role="slider"], [role="menuitem"], a, input, textarea';
+  let activeHoverVideo = null;
+  let lastScrollPauseAt = 0;
+
+  function isPiPVideo(v) {
+    return !!(v && document.pictureInPictureElement && document.pictureInPictureElement === v);
+  }
+
+  function isVideoVisuallyVisible(v) {
+    if (!v || !v.isConnected) return false;
+    let r;
+    try {
+      r = v.getBoundingClientRect();
+    } catch {
+      return false;
+    }
+    if (!r || r.width <= 20 || r.height <= 20) return false;
+    try {
+      const cs = window.getComputedStyle(v);
+      if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) <= 0.05) {
+        return false;
+      }
+    } catch {}
+    return true;
+  }
+
+  function isBlockedAdOrFilteredVideo(v) {
+    if (!v || v.tagName !== "VIDEO" || !v.isConnected) return false;
+    if (isPiPVideo(v)) return false;
+    if (v.getAttribute("data-ffe-blocked-video") === "1") return true;
+    if (v.closest('[data-ffe-filtered="1"], [data-ffe-stories-reels="1"], [data-ffe-ad-hidden="1"]')) return true;
+    if (state.buttons.adHide && typeof isAdRoot === "function") {
+      const card = v.closest('[role="article"], [aria-posinset]');
+      if (card && isAdRoot(card)) return true;
+    }
+    return false;
+  }
+
+  function isBlockedOrHiddenVideo(v) {
+    if (!v || v.tagName !== "VIDEO" || !v.isConnected) return true;
+    if (isPiPVideo(v)) return false;
+    if (isBlockedAdOrFilteredVideo(v)) return true;
+    if (!isVideoVisuallyVisible(v)) return true;
+    return false;
+  }
+
+  function silenceVideoElement(v, markBlocked = true) {
+    if (!v || v.tagName !== "VIDEO") return;
+    if (isPiPVideo(v)) return;
+    if (markBlocked) {
+      try {
+        v.setAttribute("data-ffe-blocked-video", "1");
+      } catch {}
+    }
+    try {
+      v.autoplay = false;
+    } catch {}
+    try {
+      v.loop = false;
+    } catch {}
+    try {
+      v.muted = true;
+    } catch {}
+    try {
+      v.volume = 0;
+    } catch {}
+    if (!v.paused) {
+      try {
+        v.pause();
+      } catch {}
+    }
+    hoveredVideos.delete(v);
+    manualPlayingVideos.delete(v);
+    if (activeHoverVideo === v) activeHoverVideo = null;
+  }
+
+  function silenceBlockedVideosIn(container) {
+    if (!container || container.nodeType !== 1) return;
+    if (container.tagName === "VIDEO") {
+      silenceVideoElement(container, true);
+      return;
+    }
+    const vids = container.querySelectorAll ? container.querySelectorAll("video") : null;
+    if (!vids || !vids.length) return;
+    for (let i = 0; i < vids.length; i++) {
+      silenceVideoElement(vids[i], true);
+    }
+  }
 
   function isFeedHoverVideoTarget(v) {
     if (!state.buttons.hoverPlayVideo || !v || v.tagName !== "VIDEO" || !v.isConnected) return false;
-    // 自動排除 Reels、Watch 獨立影片頁與貼文燈箱
+    if (isPiPVideo(v)) return false;
+    if (isBlockedOrHiddenVideo(v)) return false;
+    // 僅排除獨立全頁 Reels/Watch 與貼文燈箱；動態牆內的 Reels 與 Watch 卡片全面適用
     if (/^\/(reel|watch)\//i.test(window.location.pathname)) return false;
     if (v.closest('[role="dialog"]')) return false;
     return true;
   }
 
-  function findVideoForPointerTarget(target) {
+  function findVideoAtPointer(target, clientX, clientY) {
     if (!target || target.nodeType !== 1) return null;
-    if (target.tagName === "VIDEO") return target;
-    const direct = target.closest("video");
-    if (direct) return direct;
-    // Facebook 影片外層常有多層透明點擊覆蓋層，往上找 8 層內的專屬影片容器
-    let node = target;
-    for (let i = 0; i < 8 && node && node !== document.body; i++) {
-      if (node.matches && node.matches('[role="article"], [aria-posinset]')) break;
-      const vids = node.querySelectorAll ? node.querySelectorAll("video") : null;
-      if (vids && vids.length === 1) return vids[0];
-      node = node.parentElement;
+    const hasCoords =
+      typeof clientX === "number" && typeof clientY === "number" && Number.isFinite(clientX) && Number.isFinite(clientY);
+    if (!hasCoords) {
+      if (target.tagName === "VIDEO" && !isBlockedOrHiddenVideo(target)) return target;
+      return null;
     }
-    return null;
-  }
 
-  function findVideoAtPoint(x, y, fallbackTarget) {
-    if (typeof document.elementsFromPoint === "function" && x >= 0 && y >= 0) {
+    // 1. 優先使用 elementsFromPoint 穿透多層透明覆蓋層直達 video
+    if (typeof document.elementsFromPoint === "function" && clientX >= 0 && clientY >= 0) {
       try {
-        const stack = document.elementsFromPoint(x, y);
+        const stack = document.elementsFromPoint(clientX, clientY);
         for (let i = 0; i < stack.length; i++) {
-          if (stack[i] && stack[i].tagName === "VIDEO") return stack[i];
+          const el = stack[i];
+          if (el && el.tagName === "VIDEO" && !isBlockedOrHiddenVideo(el)) {
+            return el;
+          }
         }
       } catch {}
     }
-    return findVideoForPointerTarget(fallbackTarget);
+
+    // 2. 退回貼文範圍內候選 video 之嚴格幾何矩形座標驗證
+    let candidates = null;
+    if (target.tagName === "VIDEO") {
+      candidates = [target];
+    } else {
+      const scope =
+        target.closest('[role="article"], [aria-posinset], [data-pagelet*="Reel"], [role="dialog"]') ||
+        (() => {
+          let n = target;
+          for (let i = 0; i < 6 && n && n.parentElement && n.parentElement !== document.body; i++) {
+            n = n.parentElement;
+          }
+          return n;
+        })();
+      if (!scope || !scope.querySelectorAll) return null;
+      candidates = scope.querySelectorAll("video");
+    }
+
+    if (!candidates || !candidates.length) return null;
+
+    let best = null;
+    let bestArea = Infinity;
+    for (let i = 0; i < candidates.length; i++) {
+      const v = candidates[i];
+      if (!v || !v.isConnected) continue;
+      if (isBlockedOrHiddenVideo(v)) continue;
+      let r;
+      try {
+        r = v.getBoundingClientRect();
+      } catch {
+        continue;
+      }
+      if (r.width <= 20 || r.height <= 20) continue;
+      if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+        const area = r.width * r.height;
+        if (area < bestArea) {
+          bestArea = area;
+          best = v;
+        }
+      }
+    }
+    return best;
   }
 
-  let activeHoverVideo = null;
+  function pauseAllVideos(exceptVideo = null, clearManual = false) {
+    if (clearManual) {
+      manualPlayingVideos = new WeakSet();
+      hoveredVideos = new WeakSet();
+    }
+    if (activeHoverVideo && activeHoverVideo !== exceptVideo && !isPiPVideo(activeHoverVideo)) {
+      hoveredVideos.delete(activeHoverVideo);
+      activeHoverVideo = null;
+    }
+    if (!document.body) return;
+    const list = document.querySelectorAll("video");
+    for (let i = 0; i < list.length; i++) {
+      const v = list[i];
+      if (!v || v === exceptVideo || isPiPVideo(v)) continue;
+      hoveredVideos.delete(v);
+      if (clearManual) manualPlayingVideos.delete(v);
+      if (!v.paused) {
+        try {
+          v.pause();
+        } catch {}
+      }
+    }
+  }
 
-  function setHoverVideoTarget(validVideo) {
-    if (validVideo === activeHoverVideo) return;
-    // 離開前一支懸浮影片
-    if (activeHoverVideo) {
+  function pauseOutOfViewportVideos() {
+    if (!document.body) return;
+    // 滾動時立即停止懸浮播放中的非 PiP 影片
+    if (activeHoverVideo && !isPiPVideo(activeHoverVideo)) {
       hoveredVideos.delete(activeHoverVideo);
       if (!manualPlayingVideos.has(activeHoverVideo) && !activeHoverVideo.paused) {
         try {
@@ -1317,73 +1468,169 @@ function occupiedByControl(target) {
       }
       activeHoverVideo = null;
     }
-    // 進入新懸浮影片
-    if (validVideo) {
-      activeHoverVideo = validVideo;
-      hoveredVideos.add(validVideo);
-      if (validVideo.paused) {
+    const vh = window.innerHeight || 900;
+    const vw = window.innerWidth || 1440;
+    const list = document.querySelectorAll("video");
+    for (let i = 0; i < list.length; i++) {
+      const v = list[i];
+      if (!v || v.paused || isPiPVideo(v)) continue;
+      if (isBlockedAdOrFilteredVideo(v)) {
+        silenceVideoElement(v, true);
+        continue;
+      }
+      let r;
+      try {
+        r = v.getBoundingClientRect();
+      } catch {
+        continue;
+      }
+      const outOfView = r.width <= 20 || r.height <= 20 || r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw;
+      if (outOfView) {
+        hoveredVideos.delete(v);
+        manualPlayingVideos.delete(v);
         try {
-          const p = validVideo.play();
-          if (p && typeof p.catch === "function") p.catch(() => {});
+          v.pause();
         } catch {}
       }
     }
   }
 
-  function handleHoverVideoPlay(e) {
-    const v = e.target;
-    if (!isFeedHoverVideoTarget(v)) return;
-    if (!hoveredVideos.has(v) && !manualPlayingVideos.has(v)) {
+  function handleHoverVideoScroll() {
+    const now = performance.now();
+    if (now - lastScrollPauseAt < 120) return;
+    lastScrollPauseAt = now;
+    pauseOutOfViewportVideos();
+  }
+
+  function playHoverVideoWithAudio(v) {
+    if (!v || !v.isConnected || isBlockedOrHiddenVideo(v)) return;
+    // 單一播放互斥：開播前停掉其他非 PiP 影片
+    pauseAllVideos(v, false);
+    endedPausedVideos.delete(v);
+    if (state.buttons.volume) {
+      if (typeof applyVolumeTo === "function") applyVolumeTo(v);
+      if (typeof unmuteVideoViaNativeButton === "function") unmuteVideoViaNativeButton(v);
+    }
+    if (v.paused) {
       try {
-        v.pause();
+        const p = v.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(() => {
+            if (!v.isConnected || isBlockedOrHiddenVideo(v)) return;
+            if (!hoveredVideos.has(v)) return;
+            try {
+              v.muted = true;
+              const p2 = v.play();
+              if (p2 && typeof p2.catch === "function") p2.catch(() => {});
+            } catch {}
+          });
+        }
       } catch {}
     }
   }
 
-  function handleHoverVideoPointerMove(e) {
-    if (e && typeof e.clientX === "number" && typeof e.clientY === "number") {
-      lastPointer.x = e.clientX;
-      lastPointer.y = e.clientY;
+  function handleHoverVideoPlay(e) {
+    const v = e.target;
+    if (!v || v.tagName !== "VIDEO") return;
+    if (isPiPVideo(v)) return;
+    // 第一防線：被屏蔽廣告或隱藏貼文之影片一律強制消音停播
+    if (isBlockedAdOrFilteredVideo(v)) {
+      silenceVideoElement(v, true);
+      return;
     }
-    if (!state.buttons.hoverPlayVideo || !state.isActivePage) return;
-    const hitVideo = findVideoAtPoint(lastPointer.x, lastPointer.y, e.target);
-    const validVideo = hitVideo && isFeedHoverVideoTarget(hitVideo) ? hitVideo : null;
-    setHoverVideoTarget(validVideo);
+    // 第二防線：防循環播畢後防止 FB JS 強制重播
+    if (state.buttons.reelPauseOnEnd && endedPausedVideos.has(v)) {
+      try {
+        v.pause();
+      } catch {}
+      return;
+    }
+    // 第三防線：懸浮播放模式攔截非授權自動播放
+    if (isFeedHoverVideoTarget(v) && !hoveredVideos.has(v) && !manualPlayingVideos.has(v)) {
+      try {
+        v.pause();
+      } catch {}
+      return;
+    }
+    // 第四防線：合法播放時強制執行單一播放互斥，停播頁面上其他非 PiP 影片
+    pauseAllVideos(v, false);
   }
 
-  function reconcileHoverVideoOnScroll() {
+  function handleHoverVideoPointerMove(e) {
     if (!state.buttons.hoverPlayVideo || !state.isActivePage) return;
-    if (activeHoverVideo && !activeHoverVideo.isConnected) {
+    const hitVideo = findVideoAtPointer(e.target, e.clientX, e.clientY);
+    const validVideo = hitVideo && isFeedHoverVideoTarget(hitVideo) ? hitVideo : null;
+    if (validVideo === activeHoverVideo) return;
+
+    // 離開前一支懸浮影片
+    if (activeHoverVideo) {
+      hoveredVideos.delete(activeHoverVideo);
+      if (!isPiPVideo(activeHoverVideo) && !manualPlayingVideos.has(activeHoverVideo) && !activeHoverVideo.paused) {
+        try {
+          activeHoverVideo.pause();
+        } catch {}
+      }
       activeHoverVideo = null;
     }
-    if (lastPointer.x >= 0 && lastPointer.y >= 0) {
-      const hitVideo = findVideoAtPoint(lastPointer.x, lastPointer.y, null);
-      const validVideo = hitVideo && isFeedHoverVideoTarget(hitVideo) ? hitVideo : null;
-      setHoverVideoTarget(validVideo);
-    } else if (activeHoverVideo) {
-      const r = activeHoverVideo.getBoundingClientRect();
-      const vh = window.innerHeight || 900;
-      if (r.bottom <= 0 || r.top >= vh) {
-        setHoverVideoTarget(null);
-      }
+
+    // 進入新懸浮影片（僅限影片畫面矩形區塊）
+    if (validVideo) {
+      activeHoverVideo = validVideo;
+      hoveredVideos.add(validVideo);
+      playHoverVideoWithAudio(validVideo);
     }
   }
 
   function handleHoverVideoClick(e) {
-    if (!state.buttons.hoverPlayVideo || !state.isActivePage) return;
-    if (e && e.isTrusted === false) return;
+    if (!state.isActivePage) return;
+    if (typeof suppressDrawerAutoClose !== "undefined" && suppressDrawerAutoClose) return;
     const target = e.target;
     if (!target || target.nodeType !== 1) return;
-    // 點擊靜音鈕、進度條、全螢幕、設定按鈕等不切換手動播放鎖定
-    if (target.closest(VIDEO_CONTROL_EXCLUDE)) return;
-    const v = findVideoForPointerTarget(target);
-    if (!v || !isFeedHoverVideoTarget(v)) return;
-    // 依點擊後之影片意圖同步鎖定狀態（若原在手動鎖定中則解除，否則鎖定）
-    if (manualPlayingVideos.has(v)) {
-      manualPlayingVideos.delete(v);
-    } else {
-      manualPlayingVideos.add(v);
+    // 忽略點擊插件自身工具列與設定彈窗
+    if (target.closest(".ww-rail, .ffe-drawer, #ffe-settings-modal")) return;
+
+    const v = findVideoAtPointer(target, e.clientX, e.clientY);
+    if (v && !isBlockedOrHiddenVideo(v)) {
+      endedPausedVideos.delete(v);
+      // 點擊影片上的靜音鈕、進度條、全螢幕、設定按鈕等不切換手動播放鎖定
+      if (!target.closest(VIDEO_CONTROL_EXCLUDE) && isFeedHoverVideoTarget(v)) {
+        if (manualPlayingVideos.has(v)) {
+          manualPlayingVideos.delete(v);
+        } else {
+          manualPlayingVideos.add(v);
+        }
+      }
+      pauseAllVideos(v, false);
+      return;
     }
+
+    // 點擊頁面非影片區域（且非燈箱內影片控制項）時，全域停播非 PiP 影片並解除手動鎖定
+    if (!target.closest('[role="dialog"]')) {
+      pauseAllVideos(null, true);
+    }
+  }
+
+  function handleGlobalStopKeydown(e) {
+    if (!e || e.key !== "Escape") return;
+    pauseAllVideos(null, true);
+  }
+
+  function handleDocumentMouseLeave() {
+    if (!activeHoverVideo || isPiPVideo(activeHoverVideo)) return;
+    hoveredVideos.delete(activeHoverVideo);
+    if (!manualPlayingVideos.has(activeHoverVideo) && !activeHoverVideo.paused) {
+      try {
+        activeHoverVideo.pause();
+      } catch {}
+    }
+    activeHoverVideo = null;
+  }
+
+  function handleWindowBlurStop() {
+    setTimeout(() => {
+      if (document.pictureInPictureElement) return;
+      pauseAllVideos(null, false);
+    }, 60);
   }
 
   function syncHoverPlayVideos() {
@@ -1395,6 +1642,11 @@ function occupiedByControl(target) {
     const videos = document.querySelectorAll("video");
     for (let i = 0; i < videos.length; i++) {
       const v = videos[i];
+      if (isPiPVideo(v)) continue;
+      if (isBlockedAdOrFilteredVideo(v)) {
+        silenceVideoElement(v, true);
+        continue;
+      }
       if (!isFeedHoverVideoTarget(v)) continue;
       if (!hoveredVideos.has(v) && !manualPlayingVideos.has(v) && !v.paused) {
         try {
@@ -1456,20 +1708,25 @@ function occupiedByControl(target) {
 
   function findPrimaryVideo() {
     if (!document.body) return null;
-    // 0. 若游標正懸浮在某支可見影片上，最優先鎖定該影片
+    // 1. 最優先：目前正在子母畫面 (PiP) 的影片
+    if (document.pictureInPictureElement && document.pictureInPictureElement.tagName === "VIDEO") {
+      return document.pictureInPictureElement;
+    }
+    // 2. 次優先：目前滑鼠正懸浮於播放畫面的影片
     if (typeof activeHoverVideo !== "undefined" && activeHoverVideo && activeHoverVideo.isConnected) {
-      const hr = activeHoverVideo.getBoundingClientRect();
-      if (hr.width > 40 && hr.height > 40 && hr.bottom > 0 && hr.top < (window.innerHeight || 900)) {
+      if (typeof isBlockedOrHiddenVideo !== "function" || !isBlockedOrHiddenVideo(activeHoverVideo)) {
         return activeHoverVideo;
       }
     }
-    const list = Array.from(document.querySelectorAll("video")).filter((v) => v.isConnected);
+    const list = Array.from(document.querySelectorAll("video")).filter(
+      (v) => v.isConnected && (typeof isBlockedOrHiddenVideo !== "function" || !isBlockedOrHiddenVideo(v)),
+    );
     if (!list.length) return null;
     const vh = window.innerHeight || 900;
     const vw = window.innerWidth || 1440;
     const cx = vw / 2;
     const cy = vh / 2;
-    // 1. 優先挑選視口內正在播放且最接近視口中心的影片
+    // 3. 優先挑選視口內正在播放且最接近視口中心的影片
     let bestPlaying = null;
     let bestPlayingDist = Infinity;
     for (let i = 0; i < list.length; i++) {
@@ -1484,7 +1741,7 @@ function occupiedByControl(target) {
       }
     }
     if (bestPlaying) return bestPlaying;
-    // 2. 退而求其次挑選視口內面積最大的可見影片
+    // 4. 退而求其次挑選視口內面積最大的可見影片
     let best = null;
     let bestArea = 0;
     for (let i = 0; i < list.length; i++) {
@@ -1514,8 +1771,27 @@ function occupiedByControl(target) {
     if (!v || typeof v.requestPictureInPicture !== "function") return false;
     try {
       if (v.disablePictureInPicture) v.disablePictureInPicture = false;
+      const ensurePiPPlaying = () => {
+        if (!v || !v.isConnected) return;
+        if (typeof endedPausedVideos !== "undefined") endedPausedVideos.delete(v);
+        if (typeof manualPlayingVideos !== "undefined") manualPlayingVideos.add(v);
+        if (state.buttons.volume) {
+          if (typeof applyVolumeTo === "function") applyVolumeTo(v);
+          if (typeof unmuteVideoViaNativeButton === "function") unmuteVideoViaNativeButton(v);
+        }
+        if (v.paused) {
+          try {
+            const playRes = v.play();
+            if (playRes && typeof playRes.catch === "function") playRes.catch(() => {});
+          } catch {}
+        }
+      };
       const p = v.requestPictureInPicture();
-      if (p && typeof p.catch === "function") p.catch(() => {});
+      if (p && typeof p.then === "function") {
+        p.then(ensurePiPPlaying).catch(() => {});
+      } else {
+        ensurePiPPlaying();
+      }
       return true;
     } catch {
       return false;
@@ -1524,9 +1800,25 @@ function occupiedByControl(target) {
 
   function applyReelLoopPolicyTo(v) {
     if (!v || v.tagName !== "VIDEO" || !v.isConnected) return;
-    if (!isReelContext(v)) return;
+    if (typeof isBlockedOrHiddenVideo === "function" && isBlockedOrHiddenVideo(v)) return;
+    // 防循環設定統一對齊工作列開關，全面適用動態牆所有影片、Reels 與 Watch
     if (state.buttons.reelPauseOnEnd) {
       if (v.loop) v.loop = false;
+    } else if (typeof endedPausedVideos !== "undefined") {
+      endedPausedVideos.delete(v);
+    }
+  }
+
+  function handleVideoEndedForPause(e) {
+    if (!state.buttons.reelPauseOnEnd) return;
+    const v = e.target;
+    if (!v || v.tagName !== "VIDEO") return;
+    if (v.loop) v.loop = false;
+    if (typeof endedPausedVideos !== "undefined") endedPausedVideos.add(v);
+    if (!v.paused) {
+      try {
+        v.pause();
+      } catch {}
     }
   }
 
@@ -1539,7 +1831,8 @@ function occupiedByControl(target) {
   function handleReelTimeUpdateForPause(e) {
     if (!state.buttons.reelPauseOnEnd) return;
     const v = e.target;
-    if (!v || v.tagName !== "VIDEO" || !isReelContext(v)) return;
+    if (!v || v.tagName !== "VIDEO") return;
+    if (typeof isBlockedOrHiddenVideo === "function" && isBlockedOrHiddenVideo(v)) return;
     if (v.loop) v.loop = false;
     const srcKey = getVideoSrcKey(v);
     // 若已正常回到開頭重播，解除結尾暫停標記
@@ -1551,6 +1844,7 @@ function occupiedByControl(target) {
       const margin = Math.min(0.4, Math.max(0.25, v.duration * 0.02));
       if (v.currentTime >= v.duration - margin && !v.paused && reelPausedAtEnd.get(v) !== srcKey) {
         reelPausedAtEnd.set(v, srcKey);
+        if (typeof endedPausedVideos !== "undefined") endedPausedVideos.add(v);
         try {
           v.pause();
         } catch {}
@@ -1572,8 +1866,9 @@ function occupiedByControl(target) {
   function handleMediaPlayEvent(e) {
     const v = e.target;
     if (!v || v.tagName !== "VIDEO") return;
-    // 若使用者在 Reels 播完暫停後手動重播，自動歸零避免立即被結尾區間再次鎖死
-    if (state.buttons.reelPauseOnEnd && isReelContext(v)) {
+    if (typeof isBlockedOrHiddenVideo === "function" && isBlockedOrHiddenVideo(v)) return;
+    // 若使用者在影片播完暫停後手動重播，自動歸零避免立即被結尾區間再次鎖死
+    if (state.buttons.reelPauseOnEnd) {
       const srcKey = getVideoSrcKey(v);
       if (reelPausedAtEnd.get(v) === srcKey && Number.isFinite(v.duration) && v.duration > 1 && v.currentTime >= v.duration - 0.5) {
         reelPausedAtEnd.delete(v);
@@ -1582,7 +1877,7 @@ function occupiedByControl(target) {
         } catch {}
       }
     }
-    if (state.buttons.speed) applySpeedTo(v);
+    applySpeedTo(v);
     applyReelLoopPolicyTo(v);
   }
 
@@ -1594,7 +1889,7 @@ function occupiedByControl(target) {
   }
 
   function handleMediaHotkeys(e) {
-    if (!state.buttons.videoHotkeys || !state.isActivePage) return;
+    if (!state.buttons.videoHotkeys) return;
     if (!e || e.ctrlKey || e.altKey || e.metaKey) return;
     const active = document.activeElement;
     if (active) {
@@ -1604,6 +1899,7 @@ function occupiedByControl(target) {
     if (e.key === "[" || e.key === "]") {
       adjustPlaybackSpeed(e.key === "]" ? SPEED_STEP : -SPEED_STEP);
       e.preventDefault();
+      if (typeof e.stopPropagation === "function") e.stopPropagation();
       if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
       return;
     }
@@ -1617,6 +1913,7 @@ function occupiedByControl(target) {
         v.currentTime = nextTime;
       } catch {}
       e.preventDefault();
+      if (typeof e.stopPropagation === "function") e.stopPropagation();
       if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
     }
   }
@@ -1739,6 +2036,7 @@ function occupiedByControl(target) {
       if (reason) {
         root.setAttribute("data-ffe-filtered", "1");
         root.setAttribute("data-ffe-filter-reason", reason);
+        if (typeof silenceBlockedVideosIn === "function") silenceBlockedVideosIn(root);
         hiddenCount++;
       } else if (root.hasAttribute("data-ffe-filter-reason")) {
         root.removeAttribute("data-ffe-filtered");
@@ -1763,24 +2061,72 @@ const LIKE_ARIA_DENY_RE = /(取消|移除|Unlike|Remove)/i;
 let allCommentsLastAt = -1e9;
 let allCommentsHoldUntil = -1e9;
 let preventRefreshBound = false;
+const nativeHiddenDesc = Object.getOwnPropertyDescriptor(Document.prototype, "hidden");
+const nativeVisStateDesc = Object.getOwnPropertyDescriptor(Document.prototype, "visibilityState");
+
+function isDocumentTrulyHidden() {
+  try {
+    if (nativeHiddenDesc && typeof nativeHiddenDesc.get === "function") {
+      return !!nativeHiddenDesc.get.call(document);
+    }
+  } catch {}
+  return !!document.hidden;
+}
 
 function isHomeFeedPath() {
   const p = window.location.pathname;
-  return p === "/" || p === "";
+  return p === "/" || p === "" || p === "/home.php";
 }
 
 function setupPreventRefresh() {
   if (preventRefreshBound) return;
   preventRefreshBound = true;
+
+  // 覆寫 document.hidden / visibilityState 防止 FB 定時器輪詢閒置後強制 reload
+  try {
+    if (nativeHiddenDesc && nativeHiddenDesc.configurable) {
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        get() {
+          if (state.buttons.preventRefresh && isHomeFeedPath()) return false;
+          return nativeHiddenDesc.get ? nativeHiddenDesc.get.call(document) : false;
+        },
+      });
+    }
+    if (nativeVisStateDesc && nativeVisStateDesc.configurable) {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get() {
+          if (state.buttons.preventRefresh && isHomeFeedPath()) return "visible";
+          return nativeVisStateDesc.get ? nativeVisStateDesc.get.call(document) : "visible";
+        },
+      });
+    }
+  } catch {}
+
   const blockVisibility = (e) => {
     if (!state.buttons.preventRefresh || !isHomeFeedPath()) return;
     e.stopImmediatePropagation();
-    if (!document.hidden && state.initialized) {
+    if (state.initialized) {
       onVisibility();
     }
   };
+  // 提前至 window 捕獲階段攔截，比 document 更早阻斷 FB 監聽器
+  window.addEventListener("visibilitychange", blockVisibility, true);
+  window.addEventListener("webkitvisibilitychange", blockVisibility, true);
   document.addEventListener("visibilitychange", blockVisibility, true);
   document.addEventListener("webkitvisibilitychange", blockVisibility, true);
+
+  const blockWindowFocusBlur = (e) => {
+    if (e.target !== window) return;
+    if (e.type === "blur" && typeof handleWindowBlurStop === "function") {
+      handleWindowBlurStop();
+    }
+    if (!state.buttons.preventRefresh || !isHomeFeedPath()) return;
+    e.stopImmediatePropagation();
+  };
+  window.addEventListener("blur", blockWindowFocusBlur, true);
+  window.addEventListener("focus", blockWindowFocusBlur, true);
 }
 
 function switchToAllComments(forceMode = null) {
@@ -2031,10 +2377,11 @@ function handleCommentSortHotkey(e) {
 
   let suppressDrawerAutoClose = false;
 
-  function syncNativeMuteButton(wantUnmute) {
+  function syncNativeMuteButton(wantUnmute, scope = null) {
     if (!document.body) return false;
+    const root = scope && scope.querySelectorAll ? scope : document;
     const re = wantUnmute ? NATIVE_UNMUTE_RE : NATIVE_MUTE_RE;
-    const candidates = document.querySelectorAll('[role="button"][aria-label], button[aria-label]');
+    const candidates = root.querySelectorAll('[role="button"][aria-label], button[aria-label]');
     let clicked = false;
     for (let i = 0; i < candidates.length; i++) {
       const btn = candidates[i];
@@ -2043,7 +2390,7 @@ function handleCommentSortHotkey(e) {
       if (!lbl || !re.test(lbl)) continue;
       const r = btn.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) continue;
-      if (r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth) continue;
+      if (!scope && (r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth)) continue;
       try {
         suppressDrawerAutoClose = true;
         btn.click();
@@ -2057,9 +2404,23 @@ function handleCommentSortHotkey(e) {
     return clicked;
   }
 
+  function unmuteVideoViaNativeButton(v) {
+    if (!v || !v.isConnected || !v.muted) return false;
+    const scope =
+      v.closest('[data-pagelet*="Reel"], [role="article"], [aria-posinset], [role="dialog"]') ||
+      v.parentElement?.parentElement ||
+      v.parentElement;
+    if (!scope) return false;
+    return syncNativeMuteButton(true, scope);
+  }
+
   const guardingVolume = new WeakSet();
   function applyVolumeTo(v) {
     if (!v || v.tagName !== "VIDEO" || !v.isConnected) return;
+    if (typeof isBlockedAdOrFilteredVideo === "function" && isBlockedAdOrFilteredVideo(v)) {
+      if (typeof silenceVideoElement === "function") silenceVideoElement(v, true);
+      return;
+    }
     const vol = state.settings.volume;
     if (Math.abs(v.volume - vol) > 0.01) {
       guardingVolume.add(v);
@@ -2346,11 +2707,11 @@ function handleCommentSortHotkey(e) {
     return false;
   }
   function hideNextAd() {
-    // 方案 A：由 applyExtraContentFilters() 以 0ms CSS 直接隱藏贊助文與推薦貼文，不再模擬點擊 X 按鈕
+    // 方案 A：由 applyExtraContentFilters() 以 0ms CSS 直接隱藏贊助文與推薦貼文並消音殘留影片，不再模擬點擊 X 按鈕
     return applyExtraContentFilters() > 0;
   }
   function runCycle() {
-    if (!state.isActivePage || document.hidden) return;
+    if (!state.isActivePage || isDocumentTrulyHidden()) return;
     const t = performance.now();
     if (state.buttons.adHide || state.buttons.hideSuggested) {
       state.adPrimed = true;
@@ -2492,13 +2853,13 @@ function handleCommentSortHotkey(e) {
     proximityHit(e, t, wantSee, wantPostLike);
   }
   function handleMouseOver(e) {
-    if (!state.isActivePage || document.hidden) return;
+    if (!state.isActivePage || isDocumentTrulyHidden()) return;
     const t = performance.now();
     if ((state.buttons.like || state.buttons.otherExpand) && !isScrolling(t)) hoverAct(e, t);
     pump(false);
   }
   function pump(force) {
-    if (!state.isActivePage || document.hidden) return;
+    if (!state.isActivePage || isDocumentTrulyHidden()) return;
     const t = performance.now();
     if (!force && t - state.lastPumpTime < CONFIG.PUMP_MIN_INTERVAL_MS) return;
     state.lastPumpTime = t;
@@ -2646,9 +3007,9 @@ function handleCommentSortHotkey(e) {
             title: "介面淨化與播放體驗",
             items: [
               { key: "expandVirtualBuffer", label: "擴大 4 欄虛擬捲動緩衝區（防回捲變白）", desc: "延緩 FB 卸載已滑過的貼文（略增記憶體，切換後重新整理生效）；搭配自動回捲喚醒重繪" },
-              { key: "hoverPlayVideo", label: "動態牆影片懸浮播放（預設暫停）", desc: "Feed 動態牆影片預設不自動播放，滑鼠移入播放、移開暫停（排除 Reels/Watch）" },
+              { key: "hoverPlayVideo", label: "動態牆影片懸浮播放（僅限影片畫面區塊）", desc: "Feed 動態牆影片與內嵌 Reels/Watch 預設不自動播放，滑鼠移入影片畫面時有聲播放、移開暫停" },
               { key: "videoHotkeys", label: "影片進度與倍速快捷鍵", desc: "播放影片時按 ←/→ 快退/快進 5 秒、[/] 即時調整倍速（自動避開輸入框）" },
-              { key: "reelPauseOnEnd", label: "Reels 播完自動暫停（取消循環）", desc: "Reels 播放至結尾時自動暫停，避免重複循環洗腦" },
+              { key: "reelPauseOnEnd", label: "所有影片播完自動暫停（取消循環）", desc: "動態牆影片、Reels 與 Watch 播放至結尾時自動暫停，避免重複循環洗腦" },
               { key: "reelsTitleHide", label: "Reels 播放時自動隱藏標題遮罩", desc: "播放 Reels 時淡出標題文字，暫停或移入滑鼠時恢復" },
               { key: "cleanRightRail", label: "隱藏右側欄（贊助／聯絡人／群聊）", desc: "移除右側欄區塊，釋放橫向瀏覽空間" },
               { key: "cleanMarketplaceTab", label: "隱藏頂部「商店」頁籤", desc: "隱藏頂部導覽列的 Marketplace 入口" },
@@ -2699,9 +3060,9 @@ function handleCommentSortHotkey(e) {
           title: "UI Cleaner & Playback",
           items: [
             { key: "expandVirtualBuffer", label: "Expand virtual scroll buffer (anti-blank scrollback)", desc: "Delays Facebook unloading scrolled posts in multi-column mode (reload to apply) + auto scroll-up wake" },
-            { key: "hoverPlayVideo", label: "Feed video hover-to-play (paused by default)", desc: "Prevents Feed video autoplay; plays on hover and pauses on leave (excludes Reels/Watch)" },
+            { key: "hoverPlayVideo", label: "Feed video hover-to-play (video frame only)", desc: "Prevents Feed & embedded Reels/Watch autoplay; plays with sound on video frame hover and pauses on leave" },
             { key: "videoHotkeys", label: "Video seek & speed hotkeys", desc: "Press ←/→ to seek 5s, [/] to adjust speed (ignores text inputs)" },
-            { key: "reelPauseOnEnd", label: "Pause Reels at end instead of looping", desc: "Automatically pauses Reels when reaching the end" },
+            { key: "reelPauseOnEnd", label: "Pause all videos at end instead of looping", desc: "Automatically pauses Feed videos, Reels & Watch when reaching the end" },
             { key: "reelsTitleHide", label: "Auto-hide Reels title overlay during playback", desc: "Fades out Reels caption text while playing; restores on pause or hover" },
             { key: "cleanRightRail", label: "Hide Right Rail (Sponsored / Contacts / Chats)", desc: "Removes the right sidebar to maximize feed width" },
             { key: "cleanMarketplaceTab", label: "Hide top Marketplace tab", desc: "Hides the Marketplace shortcut in the top navigation bar" },
@@ -3359,7 +3720,7 @@ function handleCommentSortHotkey(e) {
         syncHoverPlayVideos();
         syncSettingsModalValues();
       },
-      "動態牆影片懸浮播放（預設暫停，滑鼠移入播放；排除 Reels/Watch）/ Feed hover-to-play video",
+      "動態牆影片懸浮播放（僅限影片畫面區塊，含 Feed 內 Reels/Watch 有聲播放）/ Feed hover-to-play video",
       "ffe-btn-hover-play",
     );
 
@@ -3402,7 +3763,7 @@ function handleCommentSortHotkey(e) {
         for (let i = 0; i < list.length; i++) applyReelLoopPolicyTo(list[i]);
         syncSettingsModalValues();
       },
-      "Reels 播完自動暫停（開啟＝播完暫停；關閉＝原生循環）/ Pause Reels at end instead of looping",
+      "所有影片播完自動暫停（開啟＝播完暫停不循環；關閉＝原生循環）/ Pause all videos at end instead of looping",
       "ffe-btn-reel-pause",
     );
 
@@ -3568,18 +3929,41 @@ function handleCommentSortHotkey(e) {
       handleNavigation();
       return;
     }
-    if (!state.isActivePage || document.hidden) return;
+    if (!state.isActivePage || isDocumentTrulyHidden()) return;
+    let dialogChanged = false;
     for (let i = 0; i < mutations.length; i++) {
       const added = mutations[i].addedNodes;
       for (let j = 0; j < added.length; j++) {
         const node = added[j];
         if (node.nodeType !== 1) continue;
+        if (
+          node.id !== "ffe-settings-modal" &&
+          (node.getAttribute?.("role") === "dialog" || node.querySelector?.('[role="dialog"]:not(#ffe-settings-modal)'))
+        ) {
+          dialogChanged = true;
+        }
         if (node.tagName === "VIDEO") {
           adoptVideo(node);
           continue;
         }
         pendingRoots.add(node);
       }
+      const removed = mutations[i].removedNodes;
+      for (let j = 0; j < removed.length; j++) {
+        const node = removed[j];
+        if (node.nodeType !== 1) continue;
+        if (
+          node.id !== "ffe-settings-modal" &&
+          (node.getAttribute?.("role") === "dialog" || node.querySelector?.('[role="dialog"]:not(#ffe-settings-modal)'))
+        ) {
+          dialogChanged = true;
+        }
+      }
+    }
+    if (dialogChanged && typeof pauseAllVideos === "function") {
+      const activeDialog = document.querySelector('[role="dialog"]:not(#ffe-settings-modal)');
+      const dialogVideo = activeDialog ? activeDialog.querySelector("video") : null;
+      pauseAllVideos(dialogVideo, !activeDialog);
     }
     if (pendingRoots.size > CONFIG.MAX_PENDING_ROOTS) {
       pendingRoots.clear();
@@ -3642,6 +4026,8 @@ function handleCommentSortHotkey(e) {
     const href = window.location.href;
     if (href === state.lastHref) return;
     state.lastHref = href;
+    // 路由切換或由影片頁返回動態牆時，強制全域停播所有非 PiP 影片並清空手動鎖定
+    if (typeof pauseAllVideos === "function") pauseAllVideos(null, true);
     const path = window.location.pathname;
     const pathChanged = path !== state.lastPath;
     state.lastPath = path;
@@ -3670,7 +4056,10 @@ function handleCommentSortHotkey(e) {
     }
   }
   function onVisibility() {
-    if (document.hidden) return;
+    if (isDocumentTrulyHidden()) {
+      if (typeof pauseAllVideos === "function") pauseAllVideos(null, true);
+      return;
+    }
     if (window.location.href !== state.lastHref) {
       handleNavigation();
       return;
@@ -3745,18 +4134,21 @@ function handleCommentSortHotkey(e) {
     setupNavObserver();
     registerEventListener(window, "scroll", markScroll, { passive: true, capture: true });
     registerEventListener(window, "scroll", handleScrollUpRecovery, { passive: true, capture: true });
-    registerEventListener(window, "scroll", reconcileHoverVideoOnScroll, { passive: true, capture: true });
+    registerEventListener(window, "scroll", handleHoverVideoScroll, { passive: true, capture: true });
     if (HAS_SCROLL_END) {
       registerEventListener(window, "scrollend", markScrollEnd, { passive: true, capture: true });
-      registerEventListener(window, "scrollend", reconcileHoverVideoOnScroll, { passive: true, capture: true });
+      registerEventListener(window, "scrollend", handleHoverVideoScroll, { passive: true, capture: true });
     }
     registerEventListener(document, "mouseover", handleMouseOver, { passive: true });
     registerEventListener(document, "pointermove", handleHoverVideoPointerMove, { passive: true });
+    registerEventListener(document.documentElement, "mouseleave", handleDocumentMouseLeave, { passive: true });
+    registerEventListener(window, "blur", handleWindowBlurStop, { passive: true });
     registerEventListener(document, "click", onClick, { passive: true });
     registerEventListener(document, "click", handleHoverVideoClick, { passive: true });
     registerEventListener(document, "click", handleLinkClickSanitize, { capture: true });
     registerEventListener(document, "keydown", handleCommentSortHotkey);
-    registerEventListener(document, "keydown", handleMediaHotkeys, { capture: true });
+    registerEventListener(window, "keydown", handleMediaHotkeys, { capture: true });
+    registerEventListener(window, "keydown", handleGlobalStopKeydown, { capture: true });
     registerEventListener(document, "play", handleVideoPlay, { passive: true, capture: true });
     registerEventListener(document, "playing", handleVideoPlay, { passive: true, capture: true });
     registerEventListener(document, "loadedmetadata", handleVideoPlay, { passive: true, capture: true });
@@ -3770,6 +4162,7 @@ function handleCommentSortHotkey(e) {
     registerEventListener(document, "timeupdate", handleReelTimeUpdateForPause, { passive: true, capture: true });
     registerEventListener(document, "ended", handleReelEndedForPause, { passive: true, capture: true });
     registerEventListener(document, "pause", handleReelVideoEvent, { passive: true, capture: true });
+    registerEventListener(document, "ended", handleVideoEndedForPause, { passive: true, capture: true });
     registerEventListener(document, "ended", handleReelVideoEvent, { passive: true, capture: true });
     registerEventListener(document, "visibilitychange", onVisibility);
     registerEventListener(window, "pagehide", handlePageHide);

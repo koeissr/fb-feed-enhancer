@@ -115,6 +115,7 @@
       if (reason) {
         root.setAttribute("data-ffe-filtered", "1");
         root.setAttribute("data-ffe-filter-reason", reason);
+        if (typeof silenceBlockedVideosIn === "function") silenceBlockedVideosIn(root);
         hiddenCount++;
       } else if (root.hasAttribute("data-ffe-filter-reason")) {
         root.removeAttribute("data-ffe-filtered");

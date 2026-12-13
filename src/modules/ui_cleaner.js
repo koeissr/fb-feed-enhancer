@@ -72,6 +72,7 @@
       const container = el.closest('[aria-posinset]') || el.closest('div[role="region"]');
       if (container && !container.closest('[role="dialog"]')) {
         container.setAttribute("data-ffe-stories-reels", "1");
+        if (typeof silenceBlockedVideosIn === "function") silenceBlockedVideosIn(container);
       }
     }
   }

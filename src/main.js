@@ -31,18 +31,41 @@
       handleNavigation();
       return;
     }
-    if (!state.isActivePage || document.hidden) return;
+    if (!state.isActivePage || isDocumentTrulyHidden()) return;
+    let dialogChanged = false;
     for (let i = 0; i < mutations.length; i++) {
       const added = mutations[i].addedNodes;
       for (let j = 0; j < added.length; j++) {
         const node = added[j];
         if (node.nodeType !== 1) continue;
+        if (
+          node.id !== "ffe-settings-modal" &&
+          (node.getAttribute?.("role") === "dialog" || node.querySelector?.('[role="dialog"]:not(#ffe-settings-modal)'))
+        ) {
+          dialogChanged = true;
+        }
         if (node.tagName === "VIDEO") {
           adoptVideo(node);
           continue;
         }
         pendingRoots.add(node);
       }
+      const removed = mutations[i].removedNodes;
+      for (let j = 0; j < removed.length; j++) {
+        const node = removed[j];
+        if (node.nodeType !== 1) continue;
+        if (
+          node.id !== "ffe-settings-modal" &&
+          (node.getAttribute?.("role") === "dialog" || node.querySelector?.('[role="dialog"]:not(#ffe-settings-modal)'))
+        ) {
+          dialogChanged = true;
+        }
+      }
+    }
+    if (dialogChanged && typeof pauseAllVideos === "function") {
+      const activeDialog = document.querySelector('[role="dialog"]:not(#ffe-settings-modal)');
+      const dialogVideo = activeDialog ? activeDialog.querySelector("video") : null;
+      pauseAllVideos(dialogVideo, !activeDialog);
     }
     if (pendingRoots.size > CONFIG.MAX_PENDING_ROOTS) {
       pendingRoots.clear();
@@ -105,6 +128,8 @@
     const href = window.location.href;
     if (href === state.lastHref) return;
     state.lastHref = href;
+    // 路由切換或由影片頁返回動態牆時，強制全域停播所有非 PiP 影片並清空手動鎖定
+    if (typeof pauseAllVideos === "function") pauseAllVideos(null, true);
     const path = window.location.pathname;
     const pathChanged = path !== state.lastPath;
     state.lastPath = path;
@@ -133,7 +158,10 @@
     }
   }
   function onVisibility() {
-    if (document.hidden) return;
+    if (isDocumentTrulyHidden()) {
+      if (typeof pauseAllVideos === "function") pauseAllVideos(null, true);
+      return;
+    }
     if (window.location.href !== state.lastHref) {
       handleNavigation();
       return;
@@ -208,18 +236,21 @@
     setupNavObserver();
     registerEventListener(window, "scroll", markScroll, { passive: true, capture: true });
     registerEventListener(window, "scroll", handleScrollUpRecovery, { passive: true, capture: true });
-    registerEventListener(window, "scroll", reconcileHoverVideoOnScroll, { passive: true, capture: true });
+    registerEventListener(window, "scroll", handleHoverVideoScroll, { passive: true, capture: true });
     if (HAS_SCROLL_END) {
       registerEventListener(window, "scrollend", markScrollEnd, { passive: true, capture: true });
-      registerEventListener(window, "scrollend", reconcileHoverVideoOnScroll, { passive: true, capture: true });
+      registerEventListener(window, "scrollend", handleHoverVideoScroll, { passive: true, capture: true });
     }
     registerEventListener(document, "mouseover", handleMouseOver, { passive: true });
     registerEventListener(document, "pointermove", handleHoverVideoPointerMove, { passive: true });
+    registerEventListener(document.documentElement, "mouseleave", handleDocumentMouseLeave, { passive: true });
+    registerEventListener(window, "blur", handleWindowBlurStop, { passive: true });
     registerEventListener(document, "click", onClick, { passive: true });
     registerEventListener(document, "click", handleHoverVideoClick, { passive: true });
     registerEventListener(document, "click", handleLinkClickSanitize, { capture: true });
     registerEventListener(document, "keydown", handleCommentSortHotkey);
-    registerEventListener(document, "keydown", handleMediaHotkeys, { capture: true });
+    registerEventListener(window, "keydown", handleMediaHotkeys, { capture: true });
+    registerEventListener(window, "keydown", handleGlobalStopKeydown, { capture: true });
     registerEventListener(document, "play", handleVideoPlay, { passive: true, capture: true });
     registerEventListener(document, "playing", handleVideoPlay, { passive: true, capture: true });
     registerEventListener(document, "loadedmetadata", handleVideoPlay, { passive: true, capture: true });
@@ -233,6 +264,7 @@
     registerEventListener(document, "timeupdate", handleReelTimeUpdateForPause, { passive: true, capture: true });
     registerEventListener(document, "ended", handleReelEndedForPause, { passive: true, capture: true });
     registerEventListener(document, "pause", handleReelVideoEvent, { passive: true, capture: true });
+    registerEventListener(document, "ended", handleVideoEndedForPause, { passive: true, capture: true });
     registerEventListener(document, "ended", handleReelVideoEvent, { passive: true, capture: true });
     registerEventListener(document, "visibilitychange", onVisibility);
     registerEventListener(window, "pagehide", handlePageHide);

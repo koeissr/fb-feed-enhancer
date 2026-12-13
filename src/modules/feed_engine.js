@@ -176,10 +176,11 @@
 
   let suppressDrawerAutoClose = false;
 
-  function syncNativeMuteButton(wantUnmute) {
+  function syncNativeMuteButton(wantUnmute, scope = null) {
     if (!document.body) return false;
+    const root = scope && scope.querySelectorAll ? scope : document;
     const re = wantUnmute ? NATIVE_UNMUTE_RE : NATIVE_MUTE_RE;
-    const candidates = document.querySelectorAll('[role="button"][aria-label], button[aria-label]');
+    const candidates = root.querySelectorAll('[role="button"][aria-label], button[aria-label]');
     let clicked = false;
     for (let i = 0; i < candidates.length; i++) {
       const btn = candidates[i];
@@ -188,7 +189,7 @@
       if (!lbl || !re.test(lbl)) continue;
       const r = btn.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) continue;
-      if (r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth) continue;
+      if (!scope && (r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth)) continue;
       try {
         suppressDrawerAutoClose = true;
         btn.click();
@@ -202,9 +203,23 @@
     return clicked;
   }
 
+  function unmuteVideoViaNativeButton(v) {
+    if (!v || !v.isConnected || !v.muted) return false;
+    const scope =
+      v.closest('[data-pagelet*="Reel"], [role="article"], [aria-posinset], [role="dialog"]') ||
+      v.parentElement?.parentElement ||
+      v.parentElement;
+    if (!scope) return false;
+    return syncNativeMuteButton(true, scope);
+  }
+
   const guardingVolume = new WeakSet();
   function applyVolumeTo(v) {
     if (!v || v.tagName !== "VIDEO" || !v.isConnected) return;
+    if (typeof isBlockedAdOrFilteredVideo === "function" && isBlockedAdOrFilteredVideo(v)) {
+      if (typeof silenceVideoElement === "function") silenceVideoElement(v, true);
+      return;
+    }
     const vol = state.settings.volume;
     if (Math.abs(v.volume - vol) > 0.01) {
       guardingVolume.add(v);
@@ -491,11 +506,11 @@
     return false;
   }
   function hideNextAd() {
-    // 方案 A：由 applyExtraContentFilters() 以 0ms CSS 直接隱藏贊助文與推薦貼文，不再模擬點擊 X 按鈕
+    // 方案 A：由 applyExtraContentFilters() 以 0ms CSS 直接隱藏贊助文與推薦貼文並消音殘留影片，不再模擬點擊 X 按鈕
     return applyExtraContentFilters() > 0;
   }
   function runCycle() {
-    if (!state.isActivePage || document.hidden) return;
+    if (!state.isActivePage || isDocumentTrulyHidden()) return;
     const t = performance.now();
     if (state.buttons.adHide || state.buttons.hideSuggested) {
       state.adPrimed = true;
@@ -637,13 +652,13 @@
     proximityHit(e, t, wantSee, wantPostLike);
   }
   function handleMouseOver(e) {
-    if (!state.isActivePage || document.hidden) return;
+    if (!state.isActivePage || isDocumentTrulyHidden()) return;
     const t = performance.now();
     if ((state.buttons.like || state.buttons.otherExpand) && !isScrolling(t)) hoverAct(e, t);
     pump(false);
   }
   function pump(force) {
-    if (!state.isActivePage || document.hidden) return;
+    if (!state.isActivePage || isDocumentTrulyHidden()) return;
     const t = performance.now();
     if (!force && t - state.lastPumpTime < CONFIG.PUMP_MIN_INTERVAL_MS) return;
     state.lastPumpTime = t;

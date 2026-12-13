@@ -12,24 +12,72 @@ const LIKE_ARIA_DENY_RE = /(取消|移除|Unlike|Remove)/i;
 let allCommentsLastAt = -1e9;
 let allCommentsHoldUntil = -1e9;
 let preventRefreshBound = false;
+const nativeHiddenDesc = Object.getOwnPropertyDescriptor(Document.prototype, "hidden");
+const nativeVisStateDesc = Object.getOwnPropertyDescriptor(Document.prototype, "visibilityState");
+
+function isDocumentTrulyHidden() {
+  try {
+    if (nativeHiddenDesc && typeof nativeHiddenDesc.get === "function") {
+      return !!nativeHiddenDesc.get.call(document);
+    }
+  } catch {}
+  return !!document.hidden;
+}
 
 function isHomeFeedPath() {
   const p = window.location.pathname;
-  return p === "/" || p === "";
+  return p === "/" || p === "" || p === "/home.php";
 }
 
 function setupPreventRefresh() {
   if (preventRefreshBound) return;
   preventRefreshBound = true;
+
+  // 覆寫 document.hidden / visibilityState 防止 FB 定時器輪詢閒置後強制 reload
+  try {
+    if (nativeHiddenDesc && nativeHiddenDesc.configurable) {
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        get() {
+          if (state.buttons.preventRefresh && isHomeFeedPath()) return false;
+          return nativeHiddenDesc.get ? nativeHiddenDesc.get.call(document) : false;
+        },
+      });
+    }
+    if (nativeVisStateDesc && nativeVisStateDesc.configurable) {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get() {
+          if (state.buttons.preventRefresh && isHomeFeedPath()) return "visible";
+          return nativeVisStateDesc.get ? nativeVisStateDesc.get.call(document) : "visible";
+        },
+      });
+    }
+  } catch {}
+
   const blockVisibility = (e) => {
     if (!state.buttons.preventRefresh || !isHomeFeedPath()) return;
     e.stopImmediatePropagation();
-    if (!document.hidden && state.initialized) {
+    if (state.initialized) {
       onVisibility();
     }
   };
+  // 提前至 window 捕獲階段攔截，比 document 更早阻斷 FB 監聽器
+  window.addEventListener("visibilitychange", blockVisibility, true);
+  window.addEventListener("webkitvisibilitychange", blockVisibility, true);
   document.addEventListener("visibilitychange", blockVisibility, true);
   document.addEventListener("webkitvisibilitychange", blockVisibility, true);
+
+  const blockWindowFocusBlur = (e) => {
+    if (e.target !== window) return;
+    if (e.type === "blur" && typeof handleWindowBlurStop === "function") {
+      handleWindowBlurStop();
+    }
+    if (!state.buttons.preventRefresh || !isHomeFeedPath()) return;
+    e.stopImmediatePropagation();
+  };
+  window.addEventListener("blur", blockWindowFocusBlur, true);
+  window.addEventListener("focus", blockWindowFocusBlur, true);
 }
 
 function switchToAllComments(forceMode = null) {

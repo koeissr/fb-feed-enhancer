@@ -303,7 +303,7 @@
         syncHoverPlayVideos();
         syncSettingsModalValues();
       },
-      "動態牆影片懸浮播放（預設暫停，滑鼠移入播放；排除 Reels/Watch）/ Feed hover-to-play video",
+      "動態牆影片懸浮播放（僅限影片畫面區塊，含 Feed 內 Reels/Watch 有聲播放）/ Feed hover-to-play video",
       "ffe-btn-hover-play",
     );
 
@@ -346,7 +346,7 @@
         for (let i = 0; i < list.length; i++) applyReelLoopPolicyTo(list[i]);
         syncSettingsModalValues();
       },
-      "Reels 播完自動暫停（開啟＝播完暫停；關閉＝原生循環）/ Pause Reels at end instead of looping",
+      "所有影片播完自動暫停（開啟＝播完暫停不循環；關閉＝原生循環）/ Pause all videos at end instead of looping",
       "ffe-btn-reel-pause",
     );
 

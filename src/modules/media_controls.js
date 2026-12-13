@@ -49,20 +49,25 @@
 
   function findPrimaryVideo() {
     if (!document.body) return null;
-    // 0. 若游標正懸浮在某支可見影片上，最優先鎖定該影片
+    // 1. 最優先：目前正在子母畫面 (PiP) 的影片
+    if (document.pictureInPictureElement && document.pictureInPictureElement.tagName === "VIDEO") {
+      return document.pictureInPictureElement;
+    }
+    // 2. 次優先：目前滑鼠正懸浮於播放畫面的影片
     if (typeof activeHoverVideo !== "undefined" && activeHoverVideo && activeHoverVideo.isConnected) {
-      const hr = activeHoverVideo.getBoundingClientRect();
-      if (hr.width > 40 && hr.height > 40 && hr.bottom > 0 && hr.top < (window.innerHeight || 900)) {
+      if (typeof isBlockedOrHiddenVideo !== "function" || !isBlockedOrHiddenVideo(activeHoverVideo)) {
         return activeHoverVideo;
       }
     }
-    const list = Array.from(document.querySelectorAll("video")).filter((v) => v.isConnected);
+    const list = Array.from(document.querySelectorAll("video")).filter(
+      (v) => v.isConnected && (typeof isBlockedOrHiddenVideo !== "function" || !isBlockedOrHiddenVideo(v)),
+    );
     if (!list.length) return null;
     const vh = window.innerHeight || 900;
     const vw = window.innerWidth || 1440;
     const cx = vw / 2;
     const cy = vh / 2;
-    // 1. 優先挑選視口內正在播放且最接近視口中心的影片
+    // 3. 優先挑選視口內正在播放且最接近視口中心的影片
     let bestPlaying = null;
     let bestPlayingDist = Infinity;
     for (let i = 0; i < list.length; i++) {
@@ -77,7 +82,7 @@
       }
     }
     if (bestPlaying) return bestPlaying;
-    // 2. 退而求其次挑選視口內面積最大的可見影片
+    // 4. 退而求其次挑選視口內面積最大的可見影片
     let best = null;
     let bestArea = 0;
     for (let i = 0; i < list.length; i++) {
@@ -107,8 +112,27 @@
     if (!v || typeof v.requestPictureInPicture !== "function") return false;
     try {
       if (v.disablePictureInPicture) v.disablePictureInPicture = false;
+      const ensurePiPPlaying = () => {
+        if (!v || !v.isConnected) return;
+        if (typeof endedPausedVideos !== "undefined") endedPausedVideos.delete(v);
+        if (typeof manualPlayingVideos !== "undefined") manualPlayingVideos.add(v);
+        if (state.buttons.volume) {
+          if (typeof applyVolumeTo === "function") applyVolumeTo(v);
+          if (typeof unmuteVideoViaNativeButton === "function") unmuteVideoViaNativeButton(v);
+        }
+        if (v.paused) {
+          try {
+            const playRes = v.play();
+            if (playRes && typeof playRes.catch === "function") playRes.catch(() => {});
+          } catch {}
+        }
+      };
       const p = v.requestPictureInPicture();
-      if (p && typeof p.catch === "function") p.catch(() => {});
+      if (p && typeof p.then === "function") {
+        p.then(ensurePiPPlaying).catch(() => {});
+      } else {
+        ensurePiPPlaying();
+      }
       return true;
     } catch {
       return false;
@@ -117,9 +141,25 @@
 
   function applyReelLoopPolicyTo(v) {
     if (!v || v.tagName !== "VIDEO" || !v.isConnected) return;
-    if (!isReelContext(v)) return;
+    if (typeof isBlockedOrHiddenVideo === "function" && isBlockedOrHiddenVideo(v)) return;
+    // 防循環設定統一對齊工作列開關，全面適用動態牆所有影片、Reels 與 Watch
     if (state.buttons.reelPauseOnEnd) {
       if (v.loop) v.loop = false;
+    } else if (typeof endedPausedVideos !== "undefined") {
+      endedPausedVideos.delete(v);
+    }
+  }
+
+  function handleVideoEndedForPause(e) {
+    if (!state.buttons.reelPauseOnEnd) return;
+    const v = e.target;
+    if (!v || v.tagName !== "VIDEO") return;
+    if (v.loop) v.loop = false;
+    if (typeof endedPausedVideos !== "undefined") endedPausedVideos.add(v);
+    if (!v.paused) {
+      try {
+        v.pause();
+      } catch {}
     }
   }
 
@@ -132,7 +172,8 @@
   function handleReelTimeUpdateForPause(e) {
     if (!state.buttons.reelPauseOnEnd) return;
     const v = e.target;
-    if (!v || v.tagName !== "VIDEO" || !isReelContext(v)) return;
+    if (!v || v.tagName !== "VIDEO") return;
+    if (typeof isBlockedOrHiddenVideo === "function" && isBlockedOrHiddenVideo(v)) return;
     if (v.loop) v.loop = false;
     const srcKey = getVideoSrcKey(v);
     // 若已正常回到開頭重播，解除結尾暫停標記
@@ -144,6 +185,7 @@
       const margin = Math.min(0.4, Math.max(0.25, v.duration * 0.02));
       if (v.currentTime >= v.duration - margin && !v.paused && reelPausedAtEnd.get(v) !== srcKey) {
         reelPausedAtEnd.set(v, srcKey);
+        if (typeof endedPausedVideos !== "undefined") endedPausedVideos.add(v);
         try {
           v.pause();
         } catch {}
@@ -165,8 +207,9 @@
   function handleMediaPlayEvent(e) {
     const v = e.target;
     if (!v || v.tagName !== "VIDEO") return;
-    // 若使用者在 Reels 播完暫停後手動重播，自動歸零避免立即被結尾區間再次鎖死
-    if (state.buttons.reelPauseOnEnd && isReelContext(v)) {
+    if (typeof isBlockedOrHiddenVideo === "function" && isBlockedOrHiddenVideo(v)) return;
+    // 若使用者在影片播完暫停後手動重播，自動歸零避免立即被結尾區間再次鎖死
+    if (state.buttons.reelPauseOnEnd) {
       const srcKey = getVideoSrcKey(v);
       if (reelPausedAtEnd.get(v) === srcKey && Number.isFinite(v.duration) && v.duration > 1 && v.currentTime >= v.duration - 0.5) {
         reelPausedAtEnd.delete(v);
@@ -175,7 +218,7 @@
         } catch {}
       }
     }
-    if (state.buttons.speed) applySpeedTo(v);
+    applySpeedTo(v);
     applyReelLoopPolicyTo(v);
   }
 
@@ -187,7 +230,7 @@
   }
 
   function handleMediaHotkeys(e) {
-    if (!state.buttons.videoHotkeys || !state.isActivePage) return;
+    if (!state.buttons.videoHotkeys) return;
     if (!e || e.ctrlKey || e.altKey || e.metaKey) return;
     const active = document.activeElement;
     if (active) {
@@ -197,6 +240,7 @@
     if (e.key === "[" || e.key === "]") {
       adjustPlaybackSpeed(e.key === "]" ? SPEED_STEP : -SPEED_STEP);
       e.preventDefault();
+      if (typeof e.stopPropagation === "function") e.stopPropagation();
       if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
       return;
     }
@@ -210,6 +254,7 @@
         v.currentTime = nextTime;
       } catch {}
       e.preventDefault();
+      if (typeof e.stopPropagation === "function") e.stopPropagation();
       if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
     }
   }

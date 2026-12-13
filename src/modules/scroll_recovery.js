@@ -59,7 +59,7 @@
   }
 
   function wakeVirtualizedFeed() {
-    if (!state.isActivePage || !state.buttons.columns || document.hidden) return false;
+    if (!state.isActivePage || !state.buttons.columns || isDocumentTrulyHidden()) return false;
     const now = performance.now();
     if (now - lastWakeAt < 650) return false;
     if (!hasBlankVirtualizedCardInViewport()) return false;
