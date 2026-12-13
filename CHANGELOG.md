@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.3.3 (2026-12-13)
+
+### Fixed
+- **徹底根除隨機秒數卡頓、需動滑鼠才續播、Reels 浮字爆音三大元兇**：
+  - `hover_video.js` (`handleHoverVideoClick`)：補上 `if (e && e.isTrusted === false) return;`，徹底免疫背景 `safeClick`（自動查看更多／展開留言／點讚）合成點擊誤觸全域停播。
+  - `hover_video.js` (`handleHoverVideoScroll` / `pauseOutOfViewportVideos`)：僅響應主視窗或實際包含當前懸浮影片的容器捲動，並移除無條件清空 `activeHoverVideo` 邏輯，僅在影片真正滑出視口時才暫停。
+  - `feed_engine.js` (`trySeeMore`)：於 `/reel/` 頁面與 `[data-pagelet*="Reel"]` 容器內禁止自動點擊「查看更多」，徹底避免撐開 Reels 底部長篇文案與引發爆音。
+  - `main.js` (`onMutations`)：移除多餘的 `dialog` 變動輪詢停播干擾，改由路由切換統一清理。
+- **首頁「Reel 橫向推薦小卡」（無原生靜音鈕）**：依決策採穩健選項 A，不硬改 `video.muted = false`，維持零播放器凍死風險。
+
 ## v2.3.2 (2026-12-13)
 
 ### Fixed

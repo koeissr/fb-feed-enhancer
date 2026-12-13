@@ -307,16 +307,95 @@ async function main() {
       await new Promise((r) => setTimeout(r, 40));
       const survivedPopupAndPreload = !vidC.paused;
 
-      // 5d. PiP 狀態下點擊空白區與 SPA 導航 -> PiP 仍持續播放，其他非 PiP 影片被停播
-      movePointerToCenter(document.getElementById("overlay-b"));
-      document.getElementById("blank-area").click();
-      const pipStillPlaying = !vidC.paused;
-      const bStoppedGlobally = vidB.paused;
+      // 5d. v2.3.3: 合成點擊 (isTrusted=false) 與無關內部元件 scroll 絕不可誤停正在播放的影片
+      history.pushState({}, "", "/");
+      window.scrollTo(0, 0);
+      await new Promise((r) => setTimeout(r, 40));
+      movePointerToCenter(document.getElementById("overlay-a"));
+      const aPlayingBeforeNoise = !vidA.paused;
+      document.getElementById("blank-area").click(); // 模擬背景 safeClick 合成點擊
+      const innerScrollBox = document.createElement("div");
+      innerScrollBox.style.cssText = "width:120px;height:60px;overflow:auto;";
+      innerScrollBox.innerHTML = "<div style='height:300px'>scroll</div>";
+      document.body.appendChild(innerScrollBox);
+      innerScrollBox.scrollTop = 40;
+      innerScrollBox.dispatchEvent(new Event("scroll", { bubbles: false }));
+      const aSurvivedSynthAndInnerScroll = aPlayingBeforeNoise && !vidA.paused;
+      innerScrollBox.remove();
 
-      // 5e. PiP 狀態下按 ESC 應回到母畫面 (exitPictureInPicture) 且維持影片播放不被停播
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-      const pipExitedByEsc = pipEl === null && pipExitCount >= 1 && !vidC.paused;
+      // 5e. 進入 Reels (/reel/153388) 時，Reels 底部查看更多按鈕絕不可被自動點擊展開
+      history.pushState({}, "", "/reel/153388");
+      let reelSeeMoreClicked = 0;
+      const reelSeeMore = document.createElement("div");
+      reelSeeMore.setAttribute("role", "button");
+      reelSeeMore.className = "x1i10hfl xzsf02u x1sur9pj";
+      reelSeeMore.textContent = "查看更多";
+      reelSeeMore.addEventListener("click", () => { reelSeeMoreClicked++; });
+      document.getElementById("post-reel-b").appendChild(reelSeeMore);
+      document.getElementById("post-reel-b").dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 80));
+      const reelSeeMoreBlocked = reelSeeMoreClicked === 0;
+      reelSeeMore.remove();
 
+      // 5f. 曝露狀態供外部真實 CDP 滑鼠點擊與 ESC 測試驗證
+      window.__v233Test = {
+        getState: () => ({
+          vidAPaused: vidA.paused,
+          vidCPaused: vidC.paused,
+          pipElIsC: pipEl === vidC,
+        }),
+        reenterPiP: () => {
+          pipEl = vidC;
+          return true;
+        },
+        dispatchEsc: () => {
+          window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+          return { pipElIsNull: pipEl === null, pipExitCount, vidCPaused: vidC.paused };
+        },
+      };
+      // 先讓 vidA 與 vidC(PiP) 同時有待測狀態：重設 pipEl=vidC 並讓 vidA 處於手動播放
+      pipEl = vidC;
+      await vidA.play();
+      const blankRect = document.getElementById("blank-area").getBoundingClientRect();
+
+      return {
+        bug1,
+        bug2: { bug2OnText, bug2OnVideo, bug2LeaveToText },
+        bug34: { aPlayingBeforeB, bPlaying, aStoppedByB, bUnmutedByNativeBtn },
+        bug5: {
+          pipBlockedOnHome,
+          pipAutoStarted,
+          survivedPopupAndPreload,
+          aSurvivedSynthAndInnerScroll,
+          reelSeeMoreBlocked,
+          blankClickX: blankRect.left + 20,
+          blankClickY: blankRect.top + 10,
+        },
+        bug6: { loopDisabled, pausedAtEnd, blockedReplayAfterEnd },
+        bug7: { timeBeforeSeek, timeAfterSeek },
+      };
+    })()`);
+
+    // 透過真實 CDP Input.dispatchMouseEvent 點擊空白區 (isTrusted=true) -> vidA 必停、PiP vidC 豁免繼續播
+    await cdp.send("Input.dispatchMouseEvent", {
+      type: "mousePressed",
+      x: results.bug5.blankClickX,
+      y: results.bug5.blankClickY,
+      button: "left",
+      clickCount: 1,
+    });
+    await cdp.send("Input.dispatchMouseEvent", {
+      type: "mouseReleased",
+      x: results.bug5.blankClickX,
+      y: results.bug5.blankClickY,
+      button: "left",
+      clickCount: 1,
+    });
+    await new Promise((r) => setTimeout(r, 50));
+    const afterTrustedBlank = await cdp.eval(`window.__v233Test.getState()`);
+    const escRes = await cdp.eval(`window.__v233Test.dispatchEsc()`);
+
+    const bug8Res = await cdp.eval(`(() => {
       // === TEST 8: BUG 8 preventRefresh 強化防破防 ===
       history.pushState({}, "", "/");
       let fbSawVisChange = 0;
@@ -325,18 +404,17 @@ async function main() {
       window.addEventListener("blur", () => { fbSawBlur++; });
       document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
       window.dispatchEvent(new Event("blur"));
-      const hiddenSpoofed = document.hidden === false && document.visibilityState === "visible";
-
       return {
-        bug1,
-        bug2: { bug2OnText, bug2OnVideo, bug2LeaveToText },
-        bug34: { aPlayingBeforeB, bPlaying, aStoppedByB, bUnmutedByNativeBtn, bStoppedGlobally },
-        bug5: { pipBlockedOnHome, pipAutoStarted, survivedPopupAndPreload, pipStillPlaying, pipExitedByEsc },
-        bug6: { loopDisabled, pausedAtEnd, blockedReplayAfterEnd },
-        bug7: { timeBeforeSeek, timeAfterSeek },
-        bug8: { hiddenSpoofed, fbSawVisChange, fbSawBlur },
+        hiddenSpoofed: document.hidden === false && document.visibilityState === "visible",
+        fbSawVisChange,
+        fbSawBlur,
       };
     })()`);
+
+    results.bug34.bStoppedGlobally = afterTrustedBlank.vidAPaused === true;
+    results.bug5.pipStillPlaying = afterTrustedBlank.vidCPaused === false;
+    results.bug5.pipExitedByEsc = escRes.pipElIsNull && escRes.pipExitCount >= 1 && !escRes.vidCPaused;
+    results.bug8 = bug8Res;
 
     console.log("=== [v2.3.1 專項實體驗收結果] ===");
     console.log(JSON.stringify(results, null, 2));
@@ -358,7 +436,9 @@ async function main() {
     assert.equal(results.bug5.pipBlockedOnHome, true, "v2.3.2: 純首頁動態牆不應允許啟動 PiP");
     assert.equal(results.bug5.pipAutoStarted, true, "v2.3.2: 進入 Reels 後按 P 鍵應立即進入 PiP 並自動播放");
     assert.equal(results.bug5.survivedPopupAndPreload, true, "v2.3.2: 10秒商品小浮層與背景預載影片絕不可誤暫停主影片");
-    assert.equal(results.bug5.pipStillPlaying, true, "BUG 5: PiP 子畫面必須豁免空白點擊等全域停播");
+    assert.equal(results.bug5.aSurvivedSynthAndInnerScroll, true, "v2.3.3: 背景合成點擊 (isTrusted=false) 與內部元件微小捲動絕不可誤暫停影片");
+    assert.equal(results.bug5.reelSeeMoreBlocked, true, "v2.3.3: Reels 頁面絕不可自動展開查看更多文字造成浮字與爆音");
+    assert.equal(results.bug5.pipStillPlaying, true, "BUG 5: PiP 子畫面必須豁免真實空白點擊全域停播");
     assert.equal(results.bug5.pipExitedByEsc, true, "v2.3.2: PiP 狀態下按 ESC 應回母畫面且維持影片繼續播放");
 
     assert.equal(results.bug6.loopDisabled, true, "BUG 6: 開啟防循環應關閉一般 Feed 影片之 loop");

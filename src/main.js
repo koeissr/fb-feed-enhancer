@@ -26,8 +26,6 @@
     resources.historyHooks.length = 0;
   }
 
-  let hadActiveFbDialog = false;
-
   function onMutations(mutations) {
     if (window.location.href !== state.lastHref) {
       handleNavigation();
@@ -44,20 +42,6 @@
           continue;
         }
         pendingRoots.add(node);
-      }
-    }
-    // 僅於真實 FB 貼文／影片燈箱狀態邊界轉移時介入，徹底忽略商品卡／通知／Messenger 小浮層
-    const activeDialogs = typeof getActiveFbDialogs === "function" ? getActiveFbDialogs() : [];
-    const hasActiveDialog = activeDialogs.length > 0;
-    if (hasActiveDialog !== hadActiveFbDialog) {
-      hadActiveFbDialog = hasActiveDialog;
-      if (typeof pauseAllVideos === "function") {
-        if (hasActiveDialog) {
-          const dialogVideo = activeDialogs[activeDialogs.length - 1].querySelector("video");
-          if (dialogVideo) pauseAllVideos(dialogVideo, false);
-        } else {
-          pauseAllVideos(null, true);
-        }
       }
     }
     if (pendingRoots.size > CONFIG.MAX_PENDING_ROOTS) {

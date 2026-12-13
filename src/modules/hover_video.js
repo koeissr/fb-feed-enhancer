@@ -281,16 +281,6 @@
 
   function pauseOutOfViewportVideos() {
     if (!document.body) return;
-    // 滾動時立即停止懸浮播放中的非 PiP 影片
-    if (activeHoverVideo && !isPiPVideo(activeHoverVideo)) {
-      hoveredVideos.delete(activeHoverVideo);
-      if (!manualPlayingVideos.has(activeHoverVideo) && !activeHoverVideo.paused) {
-        try {
-          activeHoverVideo.pause();
-        } catch {}
-      }
-      activeHoverVideo = null;
-    }
     const vh = window.innerHeight || 900;
     const vw = window.innerWidth || 1440;
     const list = document.querySelectorAll("video");
@@ -311,6 +301,7 @@
       if (outOfView) {
         hoveredVideos.delete(v);
         manualPlayingVideos.delete(v);
+        if (activeHoverVideo === v) activeHoverVideo = null;
         try {
           v.pause();
         } catch {}
@@ -318,7 +309,16 @@
     }
   }
 
-  function handleHoverVideoScroll() {
+  function handleHoverVideoScroll(e) {
+    const target = e ? e.target : null;
+    const isMainScroll =
+      !target ||
+      target === window ||
+      target === document ||
+      target === document.documentElement ||
+      target === document.body;
+    const containsActive = !!(activeHoverVideo && target && target.nodeType === 1 && target.contains(activeHoverVideo));
+    if (!isMainScroll && !containsActive) return;
     const now = performance.now();
     if (now - lastScrollPauseAt < 120) return;
     lastScrollPauseAt = now;
@@ -417,6 +417,7 @@
 
   function handleHoverVideoClick(e) {
     if (!state.isActivePage) return;
+    if (e && e.isTrusted === false) return;
     if (typeof suppressDrawerAutoClose !== "undefined" && suppressDrawerAutoClose) return;
     const target = e.target;
     if (!target || target.nodeType !== 1) return;

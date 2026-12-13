@@ -306,6 +306,7 @@
   const SEE_MORE_RETRY_GAP_MS = 600;
   function trySeeMore(el) {
     if (!el || !el.isConnected) return false;
+    if (/^\/reel\//i.test(window.location.pathname) || el.closest('[data-pagelet*="Reel"]')) return false;
     if (isHashtagLink(el)) return false;
     if (el.getAttribute("aria-expanded") === "true") {
       expandedSeeMore.add(el);

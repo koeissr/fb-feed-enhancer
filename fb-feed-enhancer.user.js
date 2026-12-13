@@ -4,7 +4,7 @@
 // @name:zh-TW   FB 動態牆增強器 (Facebook 淨化與多欄)
 // @name:zh-CN   FB 动态墙增强器 (Facebook 净化与多栏)
 // @namespace    https://github.com/koeissr/fb-feed-enhancer
-// @version      2.3.2
+// @version      2.3.3
 // @description  Facebook Cleaner & Feed Enhancer: Compact flyout drawer toolbar, multi-column layout with virtualization scroll fix, Feed hover-to-play video, bilingual settings modal, prevent auto-refresh, All/Newest comments + hotkeys, Reels title auto-hide, deep UI cleaner, guest login-wall & transparent overlay bypass, link sanitizer, Meta AI / PYMK & keyword blacklist filter. Based on "Facebook Worker's Wisdom DX" by Dxzy (MIT License).
 // @description:en     Facebook Cleaner & Feed Enhancer: Compact flyout drawer toolbar, multi-column layout with virtualization scroll fix, Feed hover-to-play video, bilingual settings modal, prevent auto-refresh, All/Newest comments + hotkeys, Reels title auto-hide, deep UI cleaner, guest login-wall & transparent overlay bypass, link sanitizer, Meta AI / PYMK & keyword blacklist filter. Based on "Facebook Worker's Wisdom DX" by Dxzy (MIT License).
 // @description:zh-TW  Facebook 淨化與動態牆增強器：精簡分類橫拉抽屜工具列、多欄化樣式（防回捲修復）、動態牆影片懸浮播放、雙語進階設定彈窗、防切分頁重整、所有/最新留言切換與快捷鍵、Reels 播放隱藏標題、介面深度淨化、訪客去登入牆與透明遮罩、外連網址淨化、Meta AI/推薦區塊與關鍵字黑名單過濾。改編自 Dxzy 之 Facebook Worker's Wisdom DX (MIT)。
@@ -1547,16 +1547,6 @@ function occupiedByControl(target) {
 
   function pauseOutOfViewportVideos() {
     if (!document.body) return;
-    // 滾動時立即停止懸浮播放中的非 PiP 影片
-    if (activeHoverVideo && !isPiPVideo(activeHoverVideo)) {
-      hoveredVideos.delete(activeHoverVideo);
-      if (!manualPlayingVideos.has(activeHoverVideo) && !activeHoverVideo.paused) {
-        try {
-          activeHoverVideo.pause();
-        } catch {}
-      }
-      activeHoverVideo = null;
-    }
     const vh = window.innerHeight || 900;
     const vw = window.innerWidth || 1440;
     const list = document.querySelectorAll("video");
@@ -1577,6 +1567,7 @@ function occupiedByControl(target) {
       if (outOfView) {
         hoveredVideos.delete(v);
         manualPlayingVideos.delete(v);
+        if (activeHoverVideo === v) activeHoverVideo = null;
         try {
           v.pause();
         } catch {}
@@ -1584,7 +1575,16 @@ function occupiedByControl(target) {
     }
   }
 
-  function handleHoverVideoScroll() {
+  function handleHoverVideoScroll(e) {
+    const target = e ? e.target : null;
+    const isMainScroll =
+      !target ||
+      target === window ||
+      target === document ||
+      target === document.documentElement ||
+      target === document.body;
+    const containsActive = !!(activeHoverVideo && target && target.nodeType === 1 && target.contains(activeHoverVideo));
+    if (!isMainScroll && !containsActive) return;
     const now = performance.now();
     if (now - lastScrollPauseAt < 120) return;
     lastScrollPauseAt = now;
@@ -1683,6 +1683,7 @@ function occupiedByControl(target) {
 
   function handleHoverVideoClick(e) {
     if (!state.isActivePage) return;
+    if (e && e.isTrusted === false) return;
     if (typeof suppressDrawerAutoClose !== "undefined" && suppressDrawerAutoClose) return;
     const target = e.target;
     if (!target || target.nodeType !== 1) return;
@@ -2670,6 +2671,7 @@ function handleCommentSortHotkey(e) {
   const SEE_MORE_RETRY_GAP_MS = 600;
   function trySeeMore(el) {
     if (!el || !el.isConnected) return false;
+    if (/^\/reel\//i.test(window.location.pathname) || el.closest('[data-pagelet*="Reel"]')) return false;
     if (isHashtagLink(el)) return false;
     if (el.getAttribute("aria-expanded") === "true") {
       expandedSeeMore.add(el);
@@ -4088,8 +4090,6 @@ function handleCommentSortHotkey(e) {
     resources.historyHooks.length = 0;
   }
 
-  let hadActiveFbDialog = false;
-
   function onMutations(mutations) {
     if (window.location.href !== state.lastHref) {
       handleNavigation();
@@ -4106,20 +4106,6 @@ function handleCommentSortHotkey(e) {
           continue;
         }
         pendingRoots.add(node);
-      }
-    }
-    // 僅於真實 FB 貼文／影片燈箱狀態邊界轉移時介入，徹底忽略商品卡／通知／Messenger 小浮層
-    const activeDialogs = typeof getActiveFbDialogs === "function" ? getActiveFbDialogs() : [];
-    const hasActiveDialog = activeDialogs.length > 0;
-    if (hasActiveDialog !== hadActiveFbDialog) {
-      hadActiveFbDialog = hasActiveDialog;
-      if (typeof pauseAllVideos === "function") {
-        if (hasActiveDialog) {
-          const dialogVideo = activeDialogs[activeDialogs.length - 1].querySelector("video");
-          if (dialogVideo) pauseAllVideos(dialogVideo, false);
-        } else {
-          pauseAllVideos(null, true);
-        }
       }
     }
     if (pendingRoots.size > CONFIG.MAX_PENDING_ROOTS) {
