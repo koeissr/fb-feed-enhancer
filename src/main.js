@@ -26,46 +26,39 @@
     resources.historyHooks.length = 0;
   }
 
+  let hadActiveFbDialog = false;
+
   function onMutations(mutations) {
     if (window.location.href !== state.lastHref) {
       handleNavigation();
       return;
     }
     if (!state.isActivePage || isDocumentTrulyHidden()) return;
-    let dialogChanged = false;
     for (let i = 0; i < mutations.length; i++) {
       const added = mutations[i].addedNodes;
       for (let j = 0; j < added.length; j++) {
         const node = added[j];
         if (node.nodeType !== 1) continue;
-        if (
-          node.id !== "ffe-settings-modal" &&
-          (node.getAttribute?.("role") === "dialog" || node.querySelector?.('[role="dialog"]:not(#ffe-settings-modal)'))
-        ) {
-          dialogChanged = true;
-        }
         if (node.tagName === "VIDEO") {
           adoptVideo(node);
           continue;
         }
         pendingRoots.add(node);
       }
-      const removed = mutations[i].removedNodes;
-      for (let j = 0; j < removed.length; j++) {
-        const node = removed[j];
-        if (node.nodeType !== 1) continue;
-        if (
-          node.id !== "ffe-settings-modal" &&
-          (node.getAttribute?.("role") === "dialog" || node.querySelector?.('[role="dialog"]:not(#ffe-settings-modal)'))
-        ) {
-          dialogChanged = true;
+    }
+    // 僅於真實 FB 貼文／影片燈箱狀態邊界轉移時介入，徹底忽略商品卡／通知／Messenger 小浮層
+    const activeDialogs = typeof getActiveFbDialogs === "function" ? getActiveFbDialogs() : [];
+    const hasActiveDialog = activeDialogs.length > 0;
+    if (hasActiveDialog !== hadActiveFbDialog) {
+      hadActiveFbDialog = hasActiveDialog;
+      if (typeof pauseAllVideos === "function") {
+        if (hasActiveDialog) {
+          const dialogVideo = activeDialogs[activeDialogs.length - 1].querySelector("video");
+          if (dialogVideo) pauseAllVideos(dialogVideo, false);
+        } else {
+          pauseAllVideos(null, true);
         }
       }
-    }
-    if (dialogChanged && typeof pauseAllVideos === "function") {
-      const activeDialog = document.querySelector('[role="dialog"]:not(#ffe-settings-modal)');
-      const dialogVideo = activeDialog ? activeDialog.querySelector("video") : null;
-      pauseAllVideos(dialogVideo, !activeDialog);
     }
     if (pendingRoots.size > CONFIG.MAX_PENDING_ROOTS) {
       pendingRoots.clear();
@@ -242,6 +235,7 @@
       registerEventListener(window, "scrollend", handleHoverVideoScroll, { passive: true, capture: true });
     }
     registerEventListener(document, "mouseover", handleMouseOver, { passive: true });
+    registerEventListener(document, "pointerdown", markUserInteracted, { passive: true, capture: true });
     registerEventListener(document, "pointermove", handleHoverVideoPointerMove, { passive: true });
     registerEventListener(document.documentElement, "mouseleave", handleDocumentMouseLeave, { passive: true });
     registerEventListener(window, "blur", handleWindowBlurStop, { passive: true });

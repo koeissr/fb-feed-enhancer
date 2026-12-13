@@ -171,8 +171,8 @@
     trimSet(expandedPostKeys, CONFIG.MAX_EXPANDED_KEYS);
     trimSet(postRoots, CONFIG.MAX_POST_ROOTS);
   }
-  const NATIVE_UNMUTE_RE = /^(取消靜音|取消静音|開啟聲音|开启声音|打開聲音|打开声音|Unmute|Audio is muted)$/i;
-  const NATIVE_MUTE_RE = /^(靜音|静音|關閉聲音|关闭声音|Mute)$/i;
+  const NATIVE_UNMUTE_RE = /(取消靜音|取消静音|開啟聲音|开启声音|打開聲音|打开声音|開啟音效|开启音效|打開音效|打开音效|已靜音|已静音|Audio is muted|Click to unmute|Unmute)/i;
+  const NATIVE_MUTE_RE = /^(靜音|静音|關閉聲音|关闭声音|關閉音效|关闭音效|Mute)$/i;
 
   let suppressDrawerAutoClose = false;
 
@@ -187,6 +187,7 @@
       if (!btn.isConnected || btn.closest(".ww-rail") || btn.closest("#ffe-settings-modal")) continue;
       const lbl = (btn.getAttribute("aria-label") || "").trim();
       if (!lbl || !re.test(lbl)) continue;
+      if (wantUnmute && NATIVE_MUTE_RE.test(lbl)) continue;
       const r = btn.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) continue;
       if (!scope && (r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth)) continue;

@@ -98,6 +98,13 @@
     return best || list[0];
   }
 
+  function isPiPAllowedContext() {
+    const p = window.location.pathname || "";
+    if (/^\/(reel|watch|photo|permalink\.php|[^/]+\/(posts|videos))\b/i.test(p)) return true;
+    if (typeof getActiveFbDialogs === "function" && getActiveFbDialogs().length > 0) return true;
+    return false;
+  }
+
   function togglePictureInPicture() {
     if (typeof document.exitPictureInPicture === "function" && document.pictureInPictureElement) {
       try {
@@ -107,6 +114,12 @@
       } catch {
         return false;
       }
+    }
+    if (!isPiPAllowedContext()) {
+      if (typeof showFfeMiniToast === "function") {
+        showFfeMiniToast("🖼️ 請先進入貼文或 Reels 後再切換子母畫面（支援 P 鍵切換、ESC 回母畫面）", "pip-hint", 3500);
+      }
+      return false;
     }
     const v = findPrimaryVideo();
     if (!v || typeof v.requestPictureInPicture !== "function") return false;
@@ -229,6 +242,27 @@
     applySpeedTo(v);
   }
 
+  function toggleFullscreenForPrimaryVideo() {
+    if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
+      try {
+        const p = document.exitFullscreen();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    const v = findPrimaryVideo();
+    if (!v || typeof v.requestFullscreen !== "function") return false;
+    try {
+      const p = v.requestFullscreen();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   function handleMediaHotkeys(e) {
     if (!state.buttons.videoHotkeys) return;
     if (!e || e.ctrlKey || e.altKey || e.metaKey) return;
@@ -236,6 +270,24 @@
     if (active) {
       const tag = active.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || active.isContentEditable) return;
+    }
+    if (e.key === "p" || e.key === "P") {
+      if (document.pictureInPictureElement || isPiPAllowedContext()) {
+        if (togglePictureInPicture()) {
+          e.preventDefault();
+          if (typeof e.stopPropagation === "function") e.stopPropagation();
+          if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+        }
+      }
+      return;
+    }
+    if (e.key === "f" || e.key === "F") {
+      if (isPiPAllowedContext() && toggleFullscreenForPrimaryVideo()) {
+        e.preventDefault();
+        if (typeof e.stopPropagation === "function") e.stopPropagation();
+        if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+      }
+      return;
     }
     if (e.key === "[" || e.key === "]") {
       adjustPlaybackSpeed(e.key === "]" ? SPEED_STEP : -SPEED_STEP);

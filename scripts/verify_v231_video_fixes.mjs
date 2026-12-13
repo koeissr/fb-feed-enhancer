@@ -65,8 +65,8 @@ const TEST_HTML = `<!DOCTYPE html>
     <!-- 4. 供 PiP 測試的影片貼文 C -->
     <div role="article" aria-posinset="4" id="post-c" class="post">
       <div class="post-text">貼文 C (PiP 測試)</div>
-      <div class="video-wrap">
-        <video id="vid-c" width="320" height="180"></video>
+      <div class="video-wrap" style="width:360px;height:220px;">
+        <video id="vid-c" width="360" height="220" style="width:360px;height:220px;"></video>
       </div>
     </div>
   </div>
@@ -259,27 +259,63 @@ async function main() {
       await vidA.play();
       const blockedReplayAfterEnd = vidA.paused === true;
 
-      // === TEST 5: BUG 5 PiP 自動續播與全域停播豁免 ===
+      // === TEST 5: BUG 5 & v2.3.2 PiP 僅限貼文/Reels 生效、P 鍵進子畫面、ESC 回母畫面不暫停 ===
       let pipEl = null;
+      let pipExitCount = 0;
       Object.defineProperty(document, "pictureInPictureElement", { get: () => pipEl, configurable: true });
+      document.exitPictureInPicture = () => {
+        pipExitCount++;
+        pipEl = null;
+        return Promise.resolve();
+      };
       vidC.requestPictureInPicture = () => {
         pipEl = vidC;
         return Promise.resolve({});
       };
-      // 先讓 B 播放，再透過 PiP 切換到 C（先 hover C 觸發 findPrimaryVideo 選中 C，或點按鈕）
+      // 5a. 在首頁動態牆 (/) 點 PiP 按鈕與按 P 鍵皆應被拒絕
+      history.pushState({}, "", "/");
       movePointerToCenter(vidC);
-      vidC.pause(); // 確保進 PiP 前是暫停狀態
+      vidC.pause();
       document.getElementById("ffe-btn-pip").click();
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "p", bubbles: true, cancelable: true }));
+      const pipBlockedOnHome = pipEl === null;
+
+      // 5b. 進入 Reels 頁 (/reel/153388) 後將 vidC 捲入視口並設為當前播放中，按 P 鍵應立即進入 PiP
+      history.pushState({}, "", "/reel/153388");
+      vidC.scrollIntoView({ block: "center" });
+      await new Promise((r) => setTimeout(r, 40));
+      await vidC.play();
+      vidC.pause(); // 測試即使暫停狀態按 P 進 PiP 也會自動起播
+      // 讓 vidA 與 vidB 捲出視口，確保 findPrimaryVideo 鎖定視口內的 vidC
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "p", bubbles: true, cancelable: true }));
       await new Promise((r) => setTimeout(r, 50));
-      const pipAutoStarted = !vidC.paused;
-      // 同時模擬按下 Escape、點擊空白區、SPA 導航 -> PiP C 必須繼續播，其他必須停
-      movePointerToCenter(document.getElementById("overlay-b")); // 假設 B 也試圖播
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      const pipAutoStarted = pipEl === vidC && !vidC.paused;
+
+      // 5c. 播放期間模擬 10 秒時跳出 Shopee 商品小浮層 dialog 及背景隱藏預載影片 -> 絕不可誤殺主影片
+      const shopeePopup = document.createElement("div");
+      shopeePopup.setAttribute("role", "dialog");
+      shopeePopup.style.cssText = "position:fixed;left:20px;bottom:80px;width:160px;height:40px;";
+      shopeePopup.textContent = "Shopee 商品提示";
+      document.body.appendChild(shopeePopup);
+      const hiddenPreloadVid = document.createElement("video");
+      hiddenPreloadVid.style.cssText = "position:fixed;top:-500px;width:300px;height:180px;";
+      document.body.appendChild(hiddenPreloadVid);
+      hiddenPreloadVid.dispatchEvent(new Event("play", { bubbles: false }));
+      await new Promise((r) => setTimeout(r, 40));
+      shopeePopup.remove();
+      hiddenPreloadVid.remove();
+      await new Promise((r) => setTimeout(r, 40));
+      const survivedPopupAndPreload = !vidC.paused;
+
+      // 5d. PiP 狀態下點擊空白區與 SPA 導航 -> PiP 仍持續播放，其他非 PiP 影片被停播
+      movePointerToCenter(document.getElementById("overlay-b"));
       document.getElementById("blank-area").click();
-      history.pushState({}, "", "/?after_nav=1");
       const pipStillPlaying = !vidC.paused;
       const bStoppedGlobally = vidB.paused;
-      pipEl = null;
+
+      // 5e. PiP 狀態下按 ESC 應回到母畫面 (exitPictureInPicture) 且維持影片播放不被停播
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      const pipExitedByEsc = pipEl === null && pipExitCount >= 1 && !vidC.paused;
 
       // === TEST 8: BUG 8 preventRefresh 強化防破防 ===
       history.pushState({}, "", "/");
@@ -295,7 +331,7 @@ async function main() {
         bug1,
         bug2: { bug2OnText, bug2OnVideo, bug2LeaveToText },
         bug34: { aPlayingBeforeB, bPlaying, aStoppedByB, bUnmutedByNativeBtn, bStoppedGlobally },
-        bug5: { pipAutoStarted, pipStillPlaying },
+        bug5: { pipBlockedOnHome, pipAutoStarted, survivedPopupAndPreload, pipStillPlaying, pipExitedByEsc },
         bug6: { loopDisabled, pausedAtEnd, blockedReplayAfterEnd },
         bug7: { timeBeforeSeek, timeAfterSeek },
         bug8: { hiddenSpoofed, fbSawVisChange, fbSawBlur },
@@ -319,8 +355,11 @@ async function main() {
     assert.equal(results.bug34.bUnmutedByNativeBtn, true, "BUG 4: Hover 動態牆 Reels 應自動聯動原生取消靜音按鈕");
     assert.equal(results.bug34.bStoppedGlobally, true, "BUG 3: Esc/空白區點擊/SPA 導航應全域停播非 PiP 影片");
 
-    assert.equal(results.bug5.pipAutoStarted, true, "BUG 5: 一鍵 PiP 後應自動開始播放");
-    assert.equal(results.bug5.pipStillPlaying, true, "BUG 5: PiP 子畫面必須豁免 Esc/空白點擊/導航等全域停播");
+    assert.equal(results.bug5.pipBlockedOnHome, true, "v2.3.2: 純首頁動態牆不應允許啟動 PiP");
+    assert.equal(results.bug5.pipAutoStarted, true, "v2.3.2: 進入 Reels 後按 P 鍵應立即進入 PiP 並自動播放");
+    assert.equal(results.bug5.survivedPopupAndPreload, true, "v2.3.2: 10秒商品小浮層與背景預載影片絕不可誤暫停主影片");
+    assert.equal(results.bug5.pipStillPlaying, true, "BUG 5: PiP 子畫面必須豁免空白點擊等全域停播");
+    assert.equal(results.bug5.pipExitedByEsc, true, "v2.3.2: PiP 狀態下按 ESC 應回母畫面且維持影片繼續播放");
 
     assert.equal(results.bug6.loopDisabled, true, "BUG 6: 開啟防循環應關閉一般 Feed 影片之 loop");
     assert.equal(results.bug6.pausedAtEnd, true, "BUG 6: 一般 Feed 影片接近結尾應自動暫停");

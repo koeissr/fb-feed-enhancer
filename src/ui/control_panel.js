@@ -325,7 +325,7 @@
       flex: "0 0 auto",
     });
     pipBtn.textContent = "🖼️";
-    pipBtn.title = "一鍵子母畫面（PiP）/ Toggle Picture-in-Picture";
+    pipBtn.title = "一鍵子母畫面（僅限貼文／Reels 頁；P 鍵切換、ESC 回母畫面）/ PiP (Post/Reels only; P toggle, ESC return)";
     registerEventListener(pipBtn, "click", () => togglePictureInPicture());
 
     const hotkeysBtn = createIconButton(
@@ -334,7 +334,7 @@
       () => {
         syncSettingsModalValues();
       },
-      "影片快捷鍵（←/→ 快退快進 5 秒、[/] 調整倍速）/ Video hotkeys (←/→ 5s, [/] speed)",
+      "影片快捷鍵（←/→ 快退快進 5 秒、[/] 調整倍速、P 子母畫面、F 全螢幕）/ Video hotkeys (←/→ 5s, [/] speed, P PiP, F fullscreen)",
       "ffe-btn-hotkeys",
     );
 

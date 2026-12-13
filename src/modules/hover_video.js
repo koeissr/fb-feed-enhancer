@@ -4,6 +4,95 @@
   const VIDEO_CONTROL_EXCLUDE = 'button, [role="button"], [role="slider"], [role="menuitem"], a, input, textarea';
   let activeHoverVideo = null;
   let lastScrollPauseAt = 0;
+  let userHasInteracted = false;
+  let audioUnlockHintShown = false;
+  let activeToastEl = null;
+  let activeToastTimer = 0;
+
+  function markUserInteracted() {
+    userHasInteracted = true;
+    if (activeToastEl && activeToastEl.getAttribute("data-ffe-toast-kind") === "audio-unlock") {
+      activeToastEl.remove();
+      activeToastEl = null;
+      if (activeToastTimer) {
+        clearTimeout(activeToastTimer);
+        activeToastTimer = 0;
+      }
+    }
+  }
+
+  function showFfeMiniToast(text, kind = "info", durationMs = 4500) {
+    if (!document.body) return;
+    if (activeToastEl) {
+      try {
+        activeToastEl.remove();
+      } catch {}
+      activeToastEl = null;
+    }
+    if (activeToastTimer) {
+      clearTimeout(activeToastTimer);
+      activeToastTimer = 0;
+    }
+    const toast = document.createElement("div");
+    toast.id = "ffe-mini-toast";
+    toast.setAttribute("data-ffe-toast-kind", kind);
+    toast.textContent = text;
+    Object.assign(toast.style, {
+      position: "fixed",
+      left: "66px",
+      bottom: "24px",
+      zIndex: "10060",
+      padding: "8px 14px",
+      borderRadius: "10px",
+      backgroundColor: "#F7F8FA",
+      color: "#2D3748",
+      border: "1px solid #CBD5E0",
+      boxShadow: "0 8px 24px rgba(45,55,72,0.14)",
+      fontSize: "12.5px",
+      fontWeight: "600",
+      lineHeight: "1.4",
+      pointerEvents: "none",
+      fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Noto Sans TC',sans-serif",
+      transition: "opacity 0.25s ease",
+      opacity: "1",
+    });
+    document.body.appendChild(toast);
+    activeToastEl = toast;
+    activeToastTimer = setTimeout(() => {
+      if (activeToastEl === toast) {
+        toast.style.opacity = "0";
+        setTimeout(() => {
+          if (toast.isConnected) toast.remove();
+          if (activeToastEl === toast) activeToastEl = null;
+        }, 260);
+      }
+    }, durationMs);
+  }
+
+  function maybeShowAudioUnlockHint() {
+    if (audioUnlockHintShown || userHasInteracted) return;
+    if (navigator.userActivation && navigator.userActivation.hasBeenActive) {
+      userHasInteracted = true;
+      return;
+    }
+    if (!state.buttons.hoverPlayVideo || !state.buttons.volume) return;
+    audioUnlockHintShown = true;
+    showFfeMiniToast("🔇 瀏覽器限制：點擊頁面任意處一次即可解鎖懸浮有聲播放", "audio-unlock", 5000);
+  }
+
+  function isVideoInViewport(v) {
+    if (!v || !v.isConnected) return false;
+    let r;
+    try {
+      r = v.getBoundingClientRect();
+    } catch {
+      return false;
+    }
+    if (!r || r.width <= 40 || r.height <= 40) return false;
+    const vh = window.innerHeight || 900;
+    const vw = window.innerWidth || 1440;
+    return r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw;
+  }
 
   function isPiPVideo(v) {
     return !!(v && document.pictureInPictureElement && document.pictureInPictureElement === v);
@@ -242,6 +331,7 @@
     pauseAllVideos(v, false);
     endedPausedVideos.delete(v);
     if (state.buttons.volume) {
+      maybeShowAudioUnlockHint();
       if (typeof applyVolumeTo === "function") applyVolumeTo(v);
       if (typeof unmuteVideoViaNativeButton === "function") unmuteVideoViaNativeButton(v);
     }
@@ -260,6 +350,14 @@
           });
         }
       } catch {}
+    }
+    // 部分 FB 卡片的原生取消靜音按鈕在起播後 150~250ms 才掛載至 DOM，延遲補檢一次
+    if (state.buttons.volume && typeof unmuteVideoViaNativeButton === "function") {
+      setTimeout(() => {
+        if (activeHoverVideo === v && v.isConnected && !v.paused && v.muted && !isBlockedOrHiddenVideo(v)) {
+          unmuteVideoViaNativeButton(v);
+        }
+      }, 220);
     }
   }
 
@@ -286,8 +384,10 @@
       } catch {}
       return;
     }
-    // 第四防線：合法播放時強制執行單一播放互斥，停播頁面上其他非 PiP 影片
-    pauseAllVideos(v, false);
+    // 第四防線：僅當新起播的影片為視口內實際可見影片時，才執行單一播放互斥（防止背景預載影片反殺主影片）
+    if (isVideoInViewport(v) && isVideoVisuallyVisible(v)) {
+      pauseAllVideos(v, false);
+    }
   }
 
   function handleHoverVideoPointerMove(e) {
@@ -346,6 +446,17 @@
 
   function handleGlobalStopKeydown(e) {
     if (!e || e.key !== "Escape") return;
+    // 若目前處於子母畫面 (PiP)，優先按 ESC 退出回到母畫面且不關閉貼文燈箱、不暫停播放
+    if (document.pictureInPictureElement && typeof document.exitPictureInPicture === "function") {
+      try {
+        const p = document.exitPictureInPicture();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } catch {}
+      e.preventDefault();
+      if (typeof e.stopPropagation === "function") e.stopPropagation();
+      if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+      return;
+    }
     pauseAllVideos(null, true);
   }
 
