@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.8.1 (2026-12-16)
+
+### Fixed
+- **修復真實 Facebook `/photo.php` 頁面原圖升級未命中問題**：
+  - 實測 Facebook `/photo.php` 真實 SSR HTML 無 `og:image`，且 JSON 鍵順序為 `{"uri":"...","width":1448,"height":1086}`；全面重寫 `extractHighResImageFromHtml()` 支援 `<link rel="preload" ... CometPhotoRootContentQuery>`、任意鍵順序 JSON 物件掃描與 `prefetch_uris_v2` 備援，並補上 `Accept: text/html` 標頭與 `pageWindow.fetch` 調用。
+
 ## v2.8.0 (2026-12-16)
 
 ### Added

@@ -136,14 +136,24 @@
 
   function extractHighResImageFromHtml(html) {
     if (!html || typeof html !== "string") return "";
+    // 1. 最精準通道：FB CometPhotoRootContentQuery <link rel="preload" as="image">
+    const preloadRe = /<link[^>]+href=["'](https:\/\/scontent[^"']+)["'][^>]+as=["']image["'][^>]+data-preloader=["'][^"']*CometPhoto[^"']*["']/i;
+    const pm = preloadRe.exec(html);
+    if (pm && pm[1]) {
+      return decodeHtmlAndJsonUrl(pm[1]);
+    }
+    // 2. 全排列 JSON 物件通道：通吃 uri/width/height 任意順序，取面積最大且 width >= 400
     let bestUrl = "";
     let bestArea = 0;
-    // 1. 優先解析 FB JSON 內嵌之高解析原圖節點（取解析度面積最大者）
-    const jsonRe = /"image"\s*:\s*\{\s*"uri"\s*:\s*"(https:(?:\\\/|\/){2}scontent[^"]+)"\s*,\s*"height"\s*:\s*(\d+)\s*,\s*"width"\s*:\s*(\d+)/g;
+    const objRe = /\{[^{}]{0,600}"uri"\s*:\s*"(https:(?:\\\/|\/){2}scontent[^"]+)"[^{}]{0,200}\}/g;
     let m;
-    while ((m = jsonRe.exec(html)) !== null) {
-      const h = parseInt(m[2], 10) || 0;
-      const w = parseInt(m[3], 10) || 0;
+    while ((m = objRe.exec(html)) !== null) {
+      const chunk = m[0];
+      const wm = /"width"\s*:\s*(\d+)/.exec(chunk);
+      const hm = /"height"\s*:\s*(\d+)/.exec(chunk);
+      if (!wm || !hm) continue;
+      const w = parseInt(wm[1], 10) || 0;
+      const h = parseInt(hm[1], 10) || 0;
       const area = w * h;
       if (w >= 400 && area > bestArea) {
         bestArea = area;
@@ -151,18 +161,13 @@
       }
     }
     if (bestUrl) return bestUrl;
-    const jsonReRev = /"width"\s*:\s*(\d+)\s*,\s*"height"\s*:\s*(\d+)\s*,\s*"uri"\s*:\s*"(https:(?:\\\/|\/){2}scontent[^"]+)"/g;
-    while ((m = jsonReRev.exec(html)) !== null) {
-      const w = parseInt(m[1], 10) || 0;
-      const h = parseInt(m[2], 10) || 0;
-      const area = w * h;
-      if (w >= 400 && area > bestArea) {
-        bestArea = area;
-        bestUrl = decodeHtmlAndJsonUrl(m[3]);
-      }
+    // 3. 備援：extensions.prefetch_uris_v2
+    const pfRe = /"prefetch_uris_v2"\s*:\s*\[\s*\{\s*"uri"\s*:\s*"(https:(?:\\\/|\/){2}scontent[^"]+)"/i;
+    const pfm = pfRe.exec(html);
+    if (pfm && pfm[1]) {
+      return decodeHtmlAndJsonUrl(pfm[1]);
     }
-    if (bestUrl) return bestUrl;
-    // 2. 備援：og:image
+    // 4. 備援：og:image
     const ogMatch = /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i.exec(html) ||
       /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i.exec(html);
     if (ogMatch && ogMatch[1]) {
@@ -195,15 +200,20 @@
     if (highResInflight.has(info.cacheKey)) {
       return highResInflight.get(info.cacheKey);
     }
-    if (typeof window.fetch !== "function") return Promise.resolve("");
+    const fetchFn = (pageWindow && typeof pageWindow.fetch === "function")
+      ? pageWindow.fetch.bind(pageWindow)
+      : (typeof window.fetch === "function" ? window.fetch.bind(window) : null);
+    if (!fetchFn) return Promise.resolve("");
 
     const ctrl = typeof AbortController === "function" ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch {} }, 8000) : 0;
-    const task = window
-      .fetch(info.url, {
+    const task = fetchFn(info.url, {
         method: "GET",
         credentials: "include",
         redirect: "follow",
+        headers: {
+          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        },
         signal: ctrl ? ctrl.signal : undefined,
       })
       .then((resp) => (resp && resp.ok ? resp.text() : ""))

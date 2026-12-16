@@ -7,7 +7,7 @@
 // @name:zh-HK         Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
 // @name:zh-TW         Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
 // @namespace          https://github.com/koeissr/fb-feed-enhancer
-// @version            2.8.0
+// @version            2.8.1
 // @description        One zero-network-permission userscript with 9+ Facebook upgrades: multi-column scroll fix, hover fullscreen image lightbox (zoom & multi-photo switch), block tab auto-refresh, All/Newest comments, full media suite (hover play/seek bar/speed/PiP/Reels no-loop & title hide), deep UI cleaner, guest login-wall bypass, link sanitizer & Ad/Meta AI/keyword filter. Based on Dxzy's Worker's Wisdom DX (MIT).
 // @description:en     One zero-network-permission userscript with 9+ Facebook upgrades: multi-column scroll fix, hover fullscreen image lightbox (zoom & multi-photo switch), block tab auto-refresh, All/Newest comments, full media suite (hover play/seek bar/speed/PiP/Reels no-loop & title hide), deep UI cleaner, guest login-wall bypass, link sanitizer & Ad/Meta AI/keyword filter. Based on Dxzy's Worker's Wisdom DX (MIT).
 // @description:zh-CN  1 个零联网权限脚本整合 9+ 项 FB 核心增强：多栏排版防回滚、贴文图片悬停全屏幻灯片（滚轮缩放／左右切图）、防切标签页自动刷新、默认切换全部/最新评论、完整视频强化（悬停播放／可点进度条／倍速／PiP／Reels 防重播与隐藏标题）、界面深度净化、访客去登录墙、外链净化、广告／Meta AI／关键词黑名单，搭配 4 分类抽屉与双语设置弹窗。改编自 Dxzy 之 Worker's Wisdom DX (MIT)。
@@ -2638,14 +2638,24 @@ function occupiedByControl(target) {
 
   function extractHighResImageFromHtml(html) {
     if (!html || typeof html !== "string") return "";
+    // 1. 最精準通道：FB CometPhotoRootContentQuery <link rel="preload" as="image">
+    const preloadRe = /<link[^>]+href=["'](https:\/\/scontent[^"']+)["'][^>]+as=["']image["'][^>]+data-preloader=["'][^"']*CometPhoto[^"']*["']/i;
+    const pm = preloadRe.exec(html);
+    if (pm && pm[1]) {
+      return decodeHtmlAndJsonUrl(pm[1]);
+    }
+    // 2. 全排列 JSON 物件通道：通吃 uri/width/height 任意順序，取面積最大且 width >= 400
     let bestUrl = "";
     let bestArea = 0;
-    // 1. 優先解析 FB JSON 內嵌之高解析原圖節點（取解析度面積最大者）
-    const jsonRe = /"image"\s*:\s*\{\s*"uri"\s*:\s*"(https:(?:\\\/|\/){2}scontent[^"]+)"\s*,\s*"height"\s*:\s*(\d+)\s*,\s*"width"\s*:\s*(\d+)/g;
+    const objRe = /\{[^{}]{0,600}"uri"\s*:\s*"(https:(?:\\\/|\/){2}scontent[^"]+)"[^{}]{0,200}\}/g;
     let m;
-    while ((m = jsonRe.exec(html)) !== null) {
-      const h = parseInt(m[2], 10) || 0;
-      const w = parseInt(m[3], 10) || 0;
+    while ((m = objRe.exec(html)) !== null) {
+      const chunk = m[0];
+      const wm = /"width"\s*:\s*(\d+)/.exec(chunk);
+      const hm = /"height"\s*:\s*(\d+)/.exec(chunk);
+      if (!wm || !hm) continue;
+      const w = parseInt(wm[1], 10) || 0;
+      const h = parseInt(hm[1], 10) || 0;
       const area = w * h;
       if (w >= 400 && area > bestArea) {
         bestArea = area;
@@ -2653,18 +2663,13 @@ function occupiedByControl(target) {
       }
     }
     if (bestUrl) return bestUrl;
-    const jsonReRev = /"width"\s*:\s*(\d+)\s*,\s*"height"\s*:\s*(\d+)\s*,\s*"uri"\s*:\s*"(https:(?:\\\/|\/){2}scontent[^"]+)"/g;
-    while ((m = jsonReRev.exec(html)) !== null) {
-      const w = parseInt(m[1], 10) || 0;
-      const h = parseInt(m[2], 10) || 0;
-      const area = w * h;
-      if (w >= 400 && area > bestArea) {
-        bestArea = area;
-        bestUrl = decodeHtmlAndJsonUrl(m[3]);
-      }
+    // 3. 備援：extensions.prefetch_uris_v2
+    const pfRe = /"prefetch_uris_v2"\s*:\s*\[\s*\{\s*"uri"\s*:\s*"(https:(?:\\\/|\/){2}scontent[^"]+)"/i;
+    const pfm = pfRe.exec(html);
+    if (pfm && pfm[1]) {
+      return decodeHtmlAndJsonUrl(pfm[1]);
     }
-    if (bestUrl) return bestUrl;
-    // 2. 備援：og:image
+    // 4. 備援：og:image
     const ogMatch = /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i.exec(html) ||
       /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i.exec(html);
     if (ogMatch && ogMatch[1]) {
@@ -2697,15 +2702,20 @@ function occupiedByControl(target) {
     if (highResInflight.has(info.cacheKey)) {
       return highResInflight.get(info.cacheKey);
     }
-    if (typeof window.fetch !== "function") return Promise.resolve("");
+    const fetchFn = (pageWindow && typeof pageWindow.fetch === "function")
+      ? pageWindow.fetch.bind(pageWindow)
+      : (typeof window.fetch === "function" ? window.fetch.bind(window) : null);
+    if (!fetchFn) return Promise.resolve("");
 
     const ctrl = typeof AbortController === "function" ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch {} }, 8000) : 0;
-    const task = window
-      .fetch(info.url, {
+    const task = fetchFn(info.url, {
         method: "GET",
         credentials: "include",
         redirect: "follow",
+        headers: {
+          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        },
         signal: ctrl ? ctrl.signal : undefined,
       })
       .then((resp) => (resp && resp.ok ? resp.text() : ""))
@@ -4854,7 +4864,7 @@ function handleCommentSortHotkey(e) {
       return {
         ariaLabel: "Facebook 全能淨化與多欄增強器 進階設定",
         title: "⚙️ Facebook 全能淨化與多欄增強器 — 進階設定",
-        subtitle: "v2.8.0 控制中心｜所有設定即時生效並自動儲存",
+        subtitle: "v2.8.1 控制中心｜所有設定即時生效並自動儲存",
         closeTitle: "關閉設定視窗",
         lightboxModeLabel: "圖片／影片幻燈片觸發方式",
         lightboxModeDesc: "自游標完全靜止起算觸發（可於影片媒體抽屜微調 400~1200ms）；圖外靜止 600ms 或點擊圖外／ESC 自動退出",
@@ -4914,7 +4924,7 @@ function handleCommentSortHotkey(e) {
     return {
       ariaLabel: "FB Feed Enhancer Advanced Settings",
       title: "⚙️ Facebook All-in-One Cleaner & Enhancer — Settings",
-      subtitle: "v2.8.0 Control Center | Changes apply immediately and auto-save",
+      subtitle: "v2.8.1 Control Center | Changes apply immediately and auto-save",
       closeTitle: "Close settings",
       lightboxModeLabel: "Media Lightbox Trigger Mode",
       lightboxModeDesc: "Triggers after pointer rests still (400-1200ms adjustable in Media drawer); auto-exits after 600ms outside media or click/ESC",
