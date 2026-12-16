@@ -7,6 +7,15 @@
   const LIGHTBOX_DEFAULT_DELAY = 600;
   const LIGHTBOX_EXIT_DELAY = 600;
   const UPPER_LAYER_SELECTOR = '[role="dialog"], [role="menu"], [role="banner"], [role="navigation"], [aria-label*="聊天"], [aria-label*="Messenger"], [aria-label*="通知"], [aria-label*="Notifications"], .ffe-drawer, .ww-rail, #ffe-settings-modal';
+  const NATIVE_MEDIA_ROUTE_RE = /^\/(?:photo(?:\.php)?|photos|reel|reels|watch|[^/]+\/videos)(?:\/|$)/i;
+  const NATIVE_MEDIA_CONTAINER_SELECTOR = '[data-pagelet*="MediaViewer"], [data-pagelet*="PhotoViewer"], [data-pagelet*="Reel"], [aria-label*="相片檢視器"], [aria-label*="Photo Viewer"]';
+
+  function isNativeMediaViewerActive(el) {
+    const p = window.location.pathname || "";
+    if (NATIVE_MEDIA_ROUTE_RE.test(p)) return true;
+    if (el && el.closest && el.closest(NATIVE_MEDIA_CONTAINER_SELECTOR)) return true;
+    return false;
+  }
 
   const lightboxState = {
     open: false,
@@ -831,6 +840,7 @@
 
   function openImageLightboxFor(targetEl) {
     if (!state.isActivePage || !state.buttons.imageLightbox) return false;
+    if (isNativeMediaViewerActive(targetEl)) return false;
     const isImg = targetEl && targetEl.tagName === "IMG" && isEligiblePostImage(targetEl);
     const isVid = targetEl && targetEl.tagName === "VIDEO" && isEligiblePostVideo(targetEl);
     if (!isImg && !isVid) return false;
@@ -883,7 +893,7 @@
 
   function handleImageLightboxPointerMove(e) {
     if (!state.isActivePage || !state.buttons.imageLightbox || lightboxState.open) return;
-    if (isSettingsOrDrawerBlocking() || state.scrolling || performance.now() - state.scrollT < 250) {
+    if (isNativeMediaViewerActive(e.target) || isSettingsOrDrawerBlocking() || state.scrolling || performance.now() - state.scrollT < 250) {
       clearLightboxHoverTimer();
       hideZoomTriggerButton();
       return;

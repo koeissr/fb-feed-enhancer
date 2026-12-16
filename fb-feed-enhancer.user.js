@@ -7,7 +7,7 @@
 // @name:zh-HK         Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
 // @name:zh-TW         Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
 // @namespace          https://github.com/koeissr/fb-feed-enhancer
-// @version            2.7.2
+// @version            2.7.3
 // @description        One zero-network-permission userscript with 9+ Facebook upgrades: multi-column scroll fix, hover fullscreen image lightbox (zoom & multi-photo switch), block tab auto-refresh, All/Newest comments, full media suite (hover play/seek bar/speed/PiP/Reels no-loop & title hide), deep UI cleaner, guest login-wall bypass, link sanitizer & Ad/Meta AI/keyword filter. Based on Dxzy's Worker's Wisdom DX (MIT).
 // @description:en     One zero-network-permission userscript with 9+ Facebook upgrades: multi-column scroll fix, hover fullscreen image lightbox (zoom & multi-photo switch), block tab auto-refresh, All/Newest comments, full media suite (hover play/seek bar/speed/PiP/Reels no-loop & title hide), deep UI cleaner, guest login-wall bypass, link sanitizer & Ad/Meta AI/keyword filter. Based on Dxzy's Worker's Wisdom DX (MIT).
 // @description:zh-CN  1 个零联网权限脚本整合 9+ 项 FB 核心增强：多栏排版防回滚、贴文图片悬停全屏幻灯片（滚轮缩放／左右切图）、防切标签页自动刷新、默认切换全部/最新评论、完整视频强化（悬停播放／可点进度条／倍速／PiP／Reels 防重播与隐藏标题）、界面深度净化、访客去登录墙、外链净化、广告／Meta AI／关键词黑名单，搭配 4 分类抽屉与双语设置弹窗。改编自 Dxzy 之 Worker's Wisdom DX (MIT)。
@@ -2509,6 +2509,15 @@ function occupiedByControl(target) {
   const LIGHTBOX_DEFAULT_DELAY = 600;
   const LIGHTBOX_EXIT_DELAY = 600;
   const UPPER_LAYER_SELECTOR = '[role="dialog"], [role="menu"], [role="banner"], [role="navigation"], [aria-label*="聊天"], [aria-label*="Messenger"], [aria-label*="通知"], [aria-label*="Notifications"], .ffe-drawer, .ww-rail, #ffe-settings-modal';
+  const NATIVE_MEDIA_ROUTE_RE = /^\/(?:photo(?:\.php)?|photos|reel|reels|watch|[^/]+\/videos)(?:\/|$)/i;
+  const NATIVE_MEDIA_CONTAINER_SELECTOR = '[data-pagelet*="MediaViewer"], [data-pagelet*="PhotoViewer"], [data-pagelet*="Reel"], [aria-label*="相片檢視器"], [aria-label*="Photo Viewer"]';
+
+  function isNativeMediaViewerActive(el) {
+    const p = window.location.pathname || "";
+    if (NATIVE_MEDIA_ROUTE_RE.test(p)) return true;
+    if (el && el.closest && el.closest(NATIVE_MEDIA_CONTAINER_SELECTOR)) return true;
+    return false;
+  }
 
   const lightboxState = {
     open: false,
@@ -3333,6 +3342,7 @@ function occupiedByControl(target) {
 
   function openImageLightboxFor(targetEl) {
     if (!state.isActivePage || !state.buttons.imageLightbox) return false;
+    if (isNativeMediaViewerActive(targetEl)) return false;
     const isImg = targetEl && targetEl.tagName === "IMG" && isEligiblePostImage(targetEl);
     const isVid = targetEl && targetEl.tagName === "VIDEO" && isEligiblePostVideo(targetEl);
     if (!isImg && !isVid) return false;
@@ -3385,7 +3395,7 @@ function occupiedByControl(target) {
 
   function handleImageLightboxPointerMove(e) {
     if (!state.isActivePage || !state.buttons.imageLightbox || lightboxState.open) return;
-    if (isSettingsOrDrawerBlocking() || state.scrolling || performance.now() - state.scrollT < 250) {
+    if (isNativeMediaViewerActive(e.target) || isSettingsOrDrawerBlocking() || state.scrolling || performance.now() - state.scrollT < 250) {
       clearLightboxHoverTimer();
       hideZoomTriggerButton();
       return;
@@ -4633,7 +4643,7 @@ function handleCommentSortHotkey(e) {
       return {
         ariaLabel: "Facebook 全能淨化與多欄增強器 進階設定",
         title: "⚙️ Facebook 全能淨化與多欄增強器 — 進階設定",
-        subtitle: "v2.7.2 控制中心｜所有設定即時生效並自動儲存",
+        subtitle: "v2.7.3 控制中心｜所有設定即時生效並自動儲存",
         closeTitle: "關閉設定視窗",
         lightboxModeLabel: "圖片／影片幻燈片觸發方式",
         lightboxModeDesc: "自游標完全靜止起算觸發（可於影片媒體抽屜微調 400~1200ms）；圖外靜止 600ms 或點擊圖外／ESC 自動退出",
@@ -4693,7 +4703,7 @@ function handleCommentSortHotkey(e) {
     return {
       ariaLabel: "FB Feed Enhancer Advanced Settings",
       title: "⚙️ Facebook All-in-One Cleaner & Enhancer — Settings",
-      subtitle: "v2.7.2 Control Center | Changes apply immediately and auto-save",
+      subtitle: "v2.7.3 Control Center | Changes apply immediately and auto-save",
       closeTitle: "Close settings",
       lightboxModeLabel: "Media Lightbox Trigger Mode",
       lightboxModeDesc: "Triggers after pointer rests still (400-1200ms adjustable in Media drawer); auto-exits after 600ms outside media or click/ESC",

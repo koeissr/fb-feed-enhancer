@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.7.3 (2026-12-16)
+
+### Fixed
+- **修復點擊進入 Facebook 原生 Photo／Reels／Watch 檢視模式時仍疊加觸發懸浮幻燈片問題**：
+  - 於 `src/modules/image_lightbox.js` 新增 `isNativeMediaViewerActive()` 雙重守衛（路由偵測 `/photo`、`/photos`、`/reel`、`/reels`、`/watch`、`/*/videos` 與原生檢視器容器 `[data-pagelet*="MediaViewer"]`、`[data-pagelet*="PhotoViewer"]`、`[data-pagelet*="Reel"]`），進入原生媒體檢視模式後自動停用懸浮幻燈片疊加觸發。
+
 ## v2.7.2 (2026-12-16)
 
 ### Fixed
