@@ -1,27 +1,33 @@
 // ==UserScript==
-// @name         Facebook Feed Enhancer (FB Cleaner, Multi-Column & Reels)
-// @name:en      Facebook Feed Enhancer (FB Cleaner, Multi-Column & Reels)
-// @name:zh-TW   FB 動態牆增強器 (Facebook 淨化與多欄)
-// @name:zh-CN   FB 动态墙增强器 (Facebook 净化与多栏)
-// @namespace    https://github.com/koeissr/fb-feed-enhancer
-// @version      2.3.3
-// @description  Facebook Cleaner & Feed Enhancer: Compact flyout drawer toolbar, multi-column layout with virtualization scroll fix, Feed hover-to-play video, bilingual settings modal, prevent auto-refresh, All/Newest comments + hotkeys, Reels title auto-hide, deep UI cleaner, guest login-wall & transparent overlay bypass, link sanitizer, Meta AI / PYMK & keyword blacklist filter. Based on "Facebook Worker's Wisdom DX" by Dxzy (MIT License).
-// @description:en     Facebook Cleaner & Feed Enhancer: Compact flyout drawer toolbar, multi-column layout with virtualization scroll fix, Feed hover-to-play video, bilingual settings modal, prevent auto-refresh, All/Newest comments + hotkeys, Reels title auto-hide, deep UI cleaner, guest login-wall & transparent overlay bypass, link sanitizer, Meta AI / PYMK & keyword blacklist filter. Based on "Facebook Worker's Wisdom DX" by Dxzy (MIT License).
-// @description:zh-TW  Facebook 淨化與動態牆增強器：精簡分類橫拉抽屜工具列、多欄化樣式（防回捲修復）、動態牆影片懸浮播放、雙語進階設定彈窗、防切分頁重整、所有/最新留言切換與快捷鍵、Reels 播放隱藏標題、介面深度淨化、訪客去登入牆與透明遮罩、外連網址淨化、Meta AI/推薦區塊與關鍵字黑名單過濾。改編自 Dxzy 之 Facebook Worker's Wisdom DX (MIT)。
-// @description:zh-CN  Facebook 净化与动态墙增强器：精简分类横拉抽屉工具栏、多栏化样式（防回滚修复）、动态墙视频悬停播放、双语高级设置弹窗、防切标签页刷新、全部/最新评论切换与快捷键、Reels 播放隐藏标题、界面深度净化、访客去登录墙与透明遮罩、外链网址净化、Meta AI/推荐区块与关键词黑名单过滤。改编自 Dxzy 之 Facebook Worker's Wisdom DX (MIT)。
-// @author       koeissr (based on Dxzy)
-// @icon         https://www.google.com/s2/favicons?sz=64&domain=facebook.com
-// @match        https://www.facebook.com/*
-// @match        https://web.facebook.com/*
-// @grant        GM_setValue
-// @grant        GM_getValue
-// @grant        unsafeWindow
-// @run-at       document-start
-// @license      MIT
-// @homepageURL  https://github.com/koeissr/fb-feed-enhancer
-// @supportURL   https://github.com/koeissr/fb-feed-enhancer/issues
-// @downloadURL  https://raw.githubusercontent.com/koeissr/fb-feed-enhancer/main/fb-feed-enhancer.user.js
-// @updateURL    https://raw.githubusercontent.com/koeissr/fb-feed-enhancer/main/fb-feed-enhancer.user.js
+// @name               Facebook All-in-One Cleaner & Enhancer | Ad-Free, Multi-Column, All Comments, No Auto-Refresh & Reels
+// @name:en            Facebook All-in-One Cleaner & Enhancer | Ad-Free, Multi-Column, All Comments, No Auto-Refresh & Reels
+// @name:zh-CN         Facebook 全能净化与多栏增强器｜去广告・全部评论・防自动刷新・Reels 净化・去登录墙
+// @name:zh            Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
+// @name:zh-Hant       Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
+// @name:zh-HK         Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
+// @name:zh-TW         Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
+// @namespace          https://github.com/koeissr/fb-feed-enhancer
+// @version            2.5.0
+// @description        One zero-network-permission userscript with 8+ Facebook upgrades: multi-column scroll fix, block tab auto-refresh, default All/Newest comments, full media suite (hover play/clickable seek bar/speed/PiP/hotkeys/Reels no-loop & title auto-hide), deep UI cleaner, guest login-wall bypass, link sanitizer, Ad/Meta AI/keyword filter, plus a 4-category drawer & bilingual settings modal. Based on "Facebook Worker's Wisdom DX" by Dxzy (MIT License).
+// @description:en     One zero-network-permission userscript with 8+ Facebook upgrades: multi-column scroll fix, block tab auto-refresh, default All/Newest comments, full media suite (hover play/clickable seek bar/speed/PiP/hotkeys/Reels no-loop & title auto-hide), deep UI cleaner, guest login-wall bypass, link sanitizer, Ad/Meta AI/keyword filter, plus a 4-category drawer & bilingual settings modal. Based on "Facebook Worker's Wisdom DX" by Dxzy (MIT License).
+// @description:zh-CN  1 个零联网权限脚本整合 8+ 项 FB 核心增强：多栏排版防回滚、防切标签页自动刷新、默认切换全部/最新评论、完整视频强化（悬停播放／可点进度条／倍速／PiP／快捷键／Reels 防重播与隐藏标题）、界面深度净化、访客去登录墙、外链净化、广告／Meta AI／关键词黑名单，搭配 4 分类抽屉与双语设置弹窗。改编自 Dxzy 之 Facebook Worker's Wisdom DX (MIT)。
+// @description:zh     1 支零聯網權限腳本整合 8+ 項 FB 核心增強：多欄排版防回捲、防切分頁自動重整、預設切換所有/最新留言、完整影音強化（懸浮播放／可點進度條／倍速／PiP／快捷鍵／Reels 防重播與隱藏標題）、介面深度淨化、訪客去登入牆、外連淨化、廣告／Meta AI／關鍵字黑名單，搭配 4 分類抽屜與雙語設定彈窗。改編自 Dxzy 之 Facebook Worker's Wisdom DX (MIT)。
+// @description:zh-Hant 1 支零聯網權限腳本整合 8+ 項 FB 核心增強：多欄排版防回捲、防切分頁自動重整、預設切換所有/最新留言、完整影音強化（懸浮播放／可點進度條／倍速／PiP／快捷鍵／Reels 防重播與隱藏標題）、介面深度淨化、訪客去登入牆、外連淨化、廣告／Meta AI／關鍵字黑名單，搭配 4 分類抽屜與雙語設定彈窗。改編自 Dxzy 之 Facebook Worker's Wisdom DX (MIT)。
+// @description:zh-HK  1 支零聯網權限腳本整合 8+ 項 FB 核心增強：多欄排版防回捲、防切分頁自動重整、預設切換所有/最新留言、完整影音強化（懸浮播放／可點進度條／倍速／PiP／快捷鍵／Reels 防重播與隱藏標題）、介面深度淨化、訪客去登入牆、外連淨化、廣告／Meta AI／關鍵字黑名單，搭配 4 分類抽屜與雙語設定彈窗。改編自 Dxzy 之 Facebook Worker's Wisdom DX (MIT)。
+// @description:zh-TW  1 支零聯網權限腳本整合 8+ 項 FB 核心增強：多欄排版防回捲、防切分頁自動重整、預設切換所有/最新留言、完整影音強化（懸浮播放／可點進度條／倍速／PiP／快捷鍵／Reels 防重播與隱藏標題）、介面深度淨化、訪客去登入牆、外連淨化、廣告／Meta AI／關鍵字黑名單，搭配 4 分類抽屜與雙語設定彈窗。改編自 Dxzy 之 Facebook Worker's Wisdom DX (MIT)。
+// @author             koeissr (based on Dxzy)
+// @icon               https://www.google.com/s2/favicons?sz=64&domain=facebook.com
+// @match              https://www.facebook.com/*
+// @match              https://web.facebook.com/*
+// @grant              GM_setValue
+// @grant              GM_getValue
+// @grant              unsafeWindow
+// @run-at             document-start
+// @license            MIT
+// @homepageURL        https://github.com/koeissr/fb-feed-enhancer
+// @supportURL         https://github.com/koeissr/fb-feed-enhancer/issues
+// @downloadURL        https://raw.githubusercontent.com/koeissr/fb-feed-enhancer/main/fb-feed-enhancer.user.js
+// @updateURL          https://raw.githubusercontent.com/koeissr/fb-feed-enhancer/main/fb-feed-enhancer.user.js
 // ==/UserScript==
 (function () {
   "use strict";
@@ -64,9 +70,9 @@ const CONFIG = {
   AD_ROLE_SELECTOR: '[data-ad-rendering-role^="image-"],[data-ad-rendering-role^="title-"],[data-ad-rendering-role^="cta-"]',
   AD_ROLE_PATTERN: /^(image|title|cta)-\d+$/,
   SUGGEST_ITEM_SELECTOR: '.x1120s5i.xyamay9 [role="listitem"]',
-  TIME_LINK_SELECTOR: 'a[aria-describedby][aria-labelledby][target="_blank"]',
+  TIME_LINK_SELECTOR: 'a[aria-describedby][target="_blank"],a[aria-labelledby][target="_blank"]',
   CLIPPED_LABEL_SELECTOR: 'a[style*="margin-right: -"],a[style*="margin-right:-"]',
-  STORY_MSG_SELECTOR: '[data-ad-rendering-role="story_message"]',
+  STORY_MSG_SELECTOR: '[data-ad-rendering-role="story_message"],[data-ad-comet-preview="message"],[data-ad-preview="message"]',
   HIDE_SUGGESTED: true,
   HIDE_UNLABELED: true,
   HIDE_ICON_SELECTOR: 'svg path[d^="M15.543 3.043"]',
@@ -169,6 +175,7 @@ const HAS_SCROLL_END = "onscrollend" in window;
       volume: GM_getValue("volumeEnabled", false),
       speed: GM_getValue("speedEnabled", false),
       videoHotkeys: GM_getValue("videoHotkeysEnabled", true),
+      videoSeekBar: GM_getValue("videoSeekBarEnabled", true),
       reelPauseOnEnd: GM_getValue("reelPauseOnEndEnabled", false),
       columns: GM_getValue("columnsEnabled", false),
       height: GM_getValue("heightEnabled", false),
@@ -1122,16 +1129,35 @@ function occupiedByControl(target) {
   }
 
   /* === MODULE: src/modules/link_sanitizer.js === */
-  const TRACKING_PARAMS = new Set([
+  const INTERNAL_TRACKING_PARAMS = new Set([
     "fbclid",
     "mibextid",
-    "ref",
     "__tn__",
-    "__cft__[0]",
-    "__cft__[1]",
-    "h",
+    "__cft__",
+    "__xts__",
     "__eep__",
+    "comment_tracking",
+    "refsrc",
   ]);
+  const EXTERNAL_TRACKING_PARAMS = new Set([
+    "fbclid",
+    "mibextid",
+    "igshid",
+    "__tn__",
+    "__cft__",
+    "__xts__",
+    "__eep__",
+    "utm_source",
+    "utm_medium",
+    "utm_campaign",
+    "utm_term",
+    "utm_content",
+    "gclid",
+    "refsrc",
+    "comment_tracking",
+  ]);
+  const REDIRECT_HOST_RE = /^(?:l|lm)\.facebook\.com$|^l\.messenger\.com$/i;
+  const ARRAY_TRACKING_KEY_RE = /^(__cft__|__xts__|c)\[\d*\]$/;
 
   function cleanFacebookUrl(rawHref) {
     if (!rawHref || typeof rawHref !== "string") return rawHref;
@@ -1142,23 +1168,27 @@ function occupiedByControl(target) {
       return rawHref;
     }
 
-    // 1. 解開 Facebook 外連跳轉包裝 (l.facebook.com / lm.facebook.com / l.instagram.com)
-    if (/^(?:l|lm)\.facebook\.com$/i.test(urlObj.hostname) && urlObj.pathname === "/l.php") {
+    // 1. 解開 Facebook / Messenger 外連跳轉包裝 (l.facebook.com / lm.facebook.com / l.messenger.com)
+    let unwrapped = false;
+    if (REDIRECT_HOST_RE.test(urlObj.hostname) && urlObj.pathname === "/l.php") {
       const target = urlObj.searchParams.get("u");
       if (target) {
         try {
           urlObj = new URL(target);
+          unwrapped = true;
         } catch {
           return rawHref;
         }
       }
     }
 
-    // 2. 清除追蹤查詢參數
-    let mutated = false;
+    // 2. 依站內／站外差異化清除追蹤參數（站外保留 ?h=/?ref=/?acontext=，站內保留 ?id=/?v= 避免破壞功能）
+    const isInternal = /(^|\.)facebook\.com$/i.test(urlObj.hostname);
+    const paramSet = isInternal ? INTERNAL_TRACKING_PARAMS : EXTERNAL_TRACKING_PARAMS;
+    let mutated = unwrapped;
     const keysToDelete = [];
     for (const key of urlObj.searchParams.keys()) {
-      if (TRACKING_PARAMS.has(key) || key.startsWith("__cft__")) {
+      if (paramSet.has(key) || ARRAY_TRACKING_KEY_RE.test(key)) {
         keysToDelete.push(key);
       }
     }
@@ -1167,28 +1197,35 @@ function occupiedByControl(target) {
       mutated = true;
     }
 
+    if (!mutated) return rawHref;
     const cleaned = urlObj.toString();
-    if (cleaned !== rawHref || mutated) return cleaned;
-    return rawHref;
+    return cleaned !== rawHref ? cleaned : rawHref;
   }
 
   function sanitizeLinkElement(a) {
     if (!state.buttons.sanitizeLinks || !a || a.tagName !== "A") return false;
     const raw = a.getAttribute("href");
     if (!raw || raw.startsWith("#") || raw.startsWith("javascript:")) return false;
+    if (a.getAttribute("data-ffe-cleaned-href") === raw) return false;
     const cleaned = cleanFacebookUrl(raw);
     if (cleaned && cleaned !== raw) {
       a.setAttribute("href", cleaned);
       a.setAttribute("data-ffe-sanitized", "1");
+      a.setAttribute("data-ffe-cleaned-href", cleaned);
       if (a.hasAttribute("data-lynx-uri")) a.removeAttribute("data-lynx-uri");
+      if (a.hasAttribute("onmouseover")) a.removeAttribute("onmouseover");
+      if (a.hasAttribute("onclick")) a.removeAttribute("onclick");
       return true;
     }
+    a.setAttribute("data-ffe-cleaned-href", raw);
     return false;
   }
 
   function sanitizeLinksInRoot(root) {
     if (!state.buttons.sanitizeLinks || !root || !root.querySelectorAll) return 0;
-    const links = root.querySelectorAll('a[href*="l.facebook.com"], a[href*="lm.facebook.com"], a[href*="fbclid="], a[href*="__cft__"]');
+    const links = root.querySelectorAll(
+      'a[href*="l.facebook.com"], a[href*="lm.facebook.com"], a[href*="l.messenger.com"], a[href*="fbclid="], a[href*="__cft__"], a[href*="__xts__"], a[href*="mibextid="], a[href*="utm_"], a[href*="gclid="], a[href*="igshid="]',
+    );
     let count = 0;
     for (let i = 0; i < links.length; i++) {
       if (sanitizeLinkElement(links[i])) count++;
@@ -2079,6 +2116,363 @@ function occupiedByControl(target) {
       e.preventDefault();
       if (typeof e.stopPropagation === "function") e.stopPropagation();
       if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+    }
+  }
+
+  /* === 影片／Reels 底部可點擊與拖曳進度條 (v2.5.0) === */
+  const SEEKBAR_ZINDEX = "2147483000";
+  const seekBarState = {
+    el: null,
+    track: null,
+    fill: null,
+    tip: null,
+    targetVideo: null,
+    hoveredVideo: null,
+    hoveringBar: false,
+    dragging: false,
+    rafId: 0,
+    lastTick: 0,
+  };
+
+  function formatSeekTime(sec) {
+    if (!Number.isFinite(sec) || sec < 0) return "0:00";
+    const total = Math.floor(sec);
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return `${m}:${s < 10 ? "0" : ""}${s}`;
+  }
+
+  function isSeekBarEligibleVideo(v) {
+    if (!v || v.tagName !== "VIDEO" || !v.isConnected) return false;
+    if (document.pictureInPictureElement === v) return false;
+    if (typeof isBlockedOrHiddenVideo === "function" && isBlockedOrHiddenVideo(v)) return false;
+    if (v.closest?.('[data-type="hscroll-child"]')) return false;
+    if (!Number.isFinite(v.duration) || v.duration <= 0.5) return false;
+    const dialogs = typeof getActiveFbDialogs === "function" ? getActiveFbDialogs() : [];
+    if (dialogs.length > 0) {
+      let insideDialog = false;
+      for (let i = 0; i < dialogs.length; i++) {
+        if (dialogs[i].contains(v)) {
+          insideDialog = true;
+          break;
+        }
+      }
+      if (!insideDialog) return false;
+    }
+    const r = v.getBoundingClientRect();
+    if (r.width < 120 || r.height < 80) return false;
+    const vh = window.innerHeight || 900;
+    const vw = window.innerWidth || 1440;
+    if (r.bottom - 6 <= 0 || r.bottom > vh + 4 || r.right <= 0 || r.left >= vw) return false;
+    return true;
+  }
+
+  function resolveSeekBarVideo() {
+    if (seekBarState.dragging && seekBarState.targetVideo && seekBarState.targetVideo.isConnected) {
+      return seekBarState.targetVideo;
+    }
+    if (seekBarState.hoveringBar && seekBarState.targetVideo && isSeekBarEligibleVideo(seekBarState.targetVideo)) {
+      return seekBarState.targetVideo;
+    }
+    if (seekBarState.hoveredVideo && isSeekBarEligibleVideo(seekBarState.hoveredVideo)) {
+      return seekBarState.hoveredVideo;
+    }
+    if (typeof activeHoverVideo !== "undefined" && activeHoverVideo && isSeekBarEligibleVideo(activeHoverVideo)) {
+      return activeHoverVideo;
+    }
+    const list = document.querySelectorAll("video");
+    const vh = window.innerHeight || 900;
+    const vw = window.innerWidth || 1440;
+    const cx = vw / 2;
+    const cy = vh / 2;
+    let best = null;
+    let bestDist = Infinity;
+    for (let i = 0; i < list.length; i++) {
+      const v = list[i];
+      if (v.paused || !isSeekBarEligibleVideo(v)) continue;
+      const r = v.getBoundingClientRect();
+      const dist = Math.hypot(r.left + r.width / 2 - cx, r.top + r.height / 2 - cy);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = v;
+      }
+    }
+    return best;
+  }
+
+  function seekVideoByClientX(v, clientX, barRect) {
+    if (!v || !Number.isFinite(v.duration) || v.duration <= 0 || !barRect || barRect.width <= 0) return;
+    const ratio = Math.min(1, Math.max(0, (clientX - barRect.left) / barRect.width));
+    const nextTime = Math.min(Math.max(0, v.duration - 0.05), v.duration * ratio);
+    if (typeof endedPausedVideos !== "undefined") endedPausedVideos.delete(v);
+    if (typeof reelPausedAtEnd !== "undefined") reelPausedAtEnd.delete(v);
+    try {
+      v.currentTime = nextTime;
+    } catch {}
+    if (seekBarState.fill) seekBarState.fill.style.width = `${(ratio * 100).toFixed(2)}%`;
+    if (seekBarState.tip) {
+      seekBarState.tip.textContent = `${formatSeekTime(nextTime)} / ${formatSeekTime(v.duration)}`;
+      seekBarState.tip.style.left = `${Math.min(Math.max(28, clientX - barRect.left), Math.max(28, barRect.width - 28))}px`;
+      seekBarState.tip.style.display = "block";
+    }
+  }
+
+  function ensureSeekBarElement() {
+    if (seekBarState.el && seekBarState.el.isConnected) return seekBarState.el;
+    if (!document.body) return null;
+    const wrap = document.createElement("div");
+    wrap.id = "ffe-video-seekbar";
+    wrap.setAttribute("data-ffe-seekbar", "1");
+    Object.assign(wrap.style, {
+      position: "fixed",
+      left: "0px",
+      top: "0px",
+      width: "0px",
+      height: "12px",
+      display: "none",
+      alignItems: "flex-end",
+      cursor: "pointer",
+      zIndex: SEEKBAR_ZINDEX,
+      pointerEvents: "auto",
+      userSelect: "none",
+      background: "transparent",
+    });
+
+    const track = document.createElement("div");
+    Object.assign(track.style, {
+      width: "100%",
+      height: "4px",
+      background: "rgba(45, 55, 72, 0.42)",
+      borderRadius: "2px",
+      overflow: "hidden",
+      transition: "height 0.12s ease",
+      pointerEvents: "none",
+    });
+
+    const fill = document.createElement("div");
+    Object.assign(fill.style, {
+      width: "0%",
+      height: "100%",
+      background: "#C86D5B",
+      pointerEvents: "none",
+    });
+
+    const tip = document.createElement("div");
+    Object.assign(tip.style, {
+      position: "absolute",
+      bottom: "14px",
+      left: "0px",
+      transform: "translateX(-50%)",
+      padding: "2px 6px",
+      borderRadius: "4px",
+      background: "rgba(45, 55, 72, 0.9)",
+      color: "#FFFFFF",
+      fontSize: "11px",
+      fontFamily: "ui-monospace, monospace",
+      lineHeight: "1.3",
+      whiteSpace: "nowrap",
+      pointerEvents: "none",
+      display: "none",
+    });
+
+    track.appendChild(fill);
+    wrap.appendChild(track);
+    wrap.appendChild(tip);
+    document.body.appendChild(wrap);
+
+    const stopBubble = (e) => {
+      e.stopPropagation();
+      if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+    };
+
+    wrap.addEventListener("pointerenter", () => {
+      seekBarState.hoveringBar = true;
+      track.style.height = "7px";
+    });
+    wrap.addEventListener("pointerleave", () => {
+      seekBarState.hoveringBar = false;
+      if (!seekBarState.dragging) {
+        track.style.height = "4px";
+        tip.style.display = "none";
+      }
+    });
+    wrap.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        stopBubble(e);
+        const v = seekBarState.targetVideo;
+        if (!v || !v.isConnected) return;
+        seekBarState.dragging = true;
+        track.style.height = "7px";
+        try {
+          wrap.setPointerCapture?.(e.pointerId);
+        } catch {}
+        seekVideoByClientX(v, e.clientX, wrap.getBoundingClientRect());
+      },
+      true,
+    );
+    wrap.addEventListener(
+      "pointermove",
+      (e) => {
+        const v = seekBarState.targetVideo;
+        if (!v || !v.isConnected || !Number.isFinite(v.duration) || v.duration <= 0) return;
+        const barRect = wrap.getBoundingClientRect();
+        if (seekBarState.dragging) {
+          e.preventDefault();
+          stopBubble(e);
+          seekVideoByClientX(v, e.clientX, barRect);
+        } else if (barRect.width > 0) {
+          const ratio = Math.min(1, Math.max(0, (e.clientX - barRect.left) / barRect.width));
+          tip.textContent = `${formatSeekTime(v.duration * ratio)} / ${formatSeekTime(v.duration)}`;
+          tip.style.left = `${Math.min(Math.max(28, e.clientX - barRect.left), Math.max(28, barRect.width - 28))}px`;
+          tip.style.display = "block";
+        }
+      },
+      true,
+    );
+    const finishDrag = (e) => {
+      if (seekBarState.dragging) {
+        seekBarState.dragging = false;
+        try {
+          wrap.releasePointerCapture?.(e.pointerId);
+        } catch {}
+        if (!seekBarState.hoveringBar) {
+          track.style.height = "4px";
+          tip.style.display = "none";
+        }
+      }
+      stopBubble(e);
+    };
+    wrap.addEventListener("pointerup", finishDrag, true);
+    wrap.addEventListener("pointercancel", finishDrag, true);
+    wrap.addEventListener("mousedown", stopBubble, true);
+    wrap.addEventListener("mouseup", stopBubble, true);
+    wrap.addEventListener("click", (e) => {
+      e.preventDefault();
+      stopBubble(e);
+    }, true);
+
+    seekBarState.el = wrap;
+    seekBarState.track = track;
+    seekBarState.fill = fill;
+    seekBarState.tip = tip;
+    return wrap;
+  }
+
+  function hideVideoSeekBar() {
+    seekBarState.targetVideo = null;
+    seekBarState.dragging = false;
+    seekBarState.hoveringBar = false;
+    if (seekBarState.rafId) {
+      cancelAnimationFrame(seekBarState.rafId);
+      seekBarState.rafId = 0;
+    }
+    if (seekBarState.el) seekBarState.el.style.display = "none";
+    if (seekBarState.tip) seekBarState.tip.style.display = "none";
+  }
+
+  function teardownVideoSeekBar() {
+    hideVideoSeekBar();
+    seekBarState.hoveredVideo = null;
+    if (seekBarState.el?.isConnected) seekBarState.el.remove();
+    seekBarState.el = null;
+    seekBarState.track = null;
+    seekBarState.fill = null;
+    seekBarState.tip = null;
+  }
+
+  function renderVideoSeekBarTick(ts) {
+    seekBarState.rafId = 0;
+    if (!state.isActivePage || !state.buttons.videoSeekBar || isDocumentTrulyHidden()) {
+      hideVideoSeekBar();
+      return;
+    }
+    if (ts && ts - seekBarState.lastTick < 65 && !seekBarState.dragging) {
+      seekBarState.rafId = requestAnimationFrame(renderVideoSeekBarTick);
+      return;
+    }
+    seekBarState.lastTick = ts || performance.now();
+    const v = resolveSeekBarVideo();
+    if (!v) {
+      hideVideoSeekBar();
+      return;
+    }
+    const el = ensureSeekBarElement();
+    if (!el) return;
+    seekBarState.targetVideo = v;
+    const r = v.getBoundingClientRect();
+    el.style.left = `${Math.round(r.left)}px`;
+    el.style.top = `${Math.round(r.bottom - 12)}px`;
+    el.style.width = `${Math.round(r.width)}px`;
+    el.style.display = "flex";
+    if (!seekBarState.dragging && Number.isFinite(v.duration) && v.duration > 0 && seekBarState.fill) {
+      const pct = Math.min(100, Math.max(0, (v.currentTime / v.duration) * 100));
+      seekBarState.fill.style.width = `${pct.toFixed(2)}%`;
+    }
+    if (!v.paused || seekBarState.hoveringBar || seekBarState.dragging || seekBarState.hoveredVideo === v) {
+      seekBarState.rafId = requestAnimationFrame(renderVideoSeekBarTick);
+    }
+  }
+
+  function syncVideoSeekBar() {
+    if (!state.isActivePage || !state.buttons.videoSeekBar) {
+      hideVideoSeekBar();
+      return;
+    }
+    if (!seekBarState.rafId) {
+      seekBarState.rafId = requestAnimationFrame(renderVideoSeekBarTick);
+    }
+  }
+
+  function handleSeekBarPointerMove(e) {
+    if (!state.isActivePage || !state.buttons.videoSeekBar || seekBarState.dragging) return;
+    if (seekBarState.el && (e.target === seekBarState.el || seekBarState.el.contains(e.target))) return;
+    const x = e.clientX;
+    const y = e.clientY;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    let found = null;
+    if (typeof document.elementsFromPoint === "function") {
+      const stack = document.elementsFromPoint(x, y);
+      for (let i = 0; i < stack.length; i++) {
+        if (stack[i].tagName === "VIDEO") {
+          found = stack[i];
+          break;
+        }
+      }
+    }
+    if (!found) {
+      const list = document.querySelectorAll("video");
+      for (let i = 0; i < list.length; i++) {
+        const v = list[i];
+        const r = v.getBoundingClientRect();
+        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom && isSeekBarEligibleVideo(v)) {
+          found = v;
+          break;
+        }
+      }
+    }
+    if (found && isSeekBarEligibleVideo(found)) {
+      seekBarState.hoveredVideo = found;
+      syncVideoSeekBar();
+    } else if (seekBarState.hoveredVideo && !seekBarState.hoveringBar) {
+      seekBarState.hoveredVideo = null;
+      syncVideoSeekBar();
+    }
+  }
+
+  function handleSeekBarVideoEvent(e) {
+    if (!state.isActivePage || !state.buttons.videoSeekBar) return;
+    const v = e.target;
+    if (!v || v.tagName !== "VIDEO") return;
+    if (e.type === "play" || e.type === "playing" || e.type === "timeupdate") {
+      if (isSeekBarEligibleVideo(v)) syncVideoSeekBar();
+    } else if (e.type === "pause" || e.type === "ended") {
+      if (seekBarState.targetVideo === v && seekBarState.fill && Number.isFinite(v.duration) && v.duration > 0) {
+        const pct = Math.min(100, Math.max(0, (v.currentTime / v.duration) * 100));
+        seekBarState.fill.style.width = `${pct.toFixed(2)}%`;
+      }
     }
   }
 
@@ -3153,7 +3547,7 @@ function handleCommentSortHotkey(e) {
       return {
         ariaLabel: "FB Feed Enhancer 進階設定",
         title: "⚙️ FB 動態牆增強器 — 進階設定",
-        subtitle: "v2.3.0 控制中心｜所有設定即時生效並自動儲存",
+        subtitle: "v2.5.0 控制中心｜所有設定即時生效並自動儲存",
         closeTitle: "關閉設定視窗",
         commentSectionTitle: "留言排序偏好與快捷鍵",
         commentSortLabel: "預設留言排序目標",
@@ -3175,6 +3569,7 @@ function handleCommentSortHotkey(e) {
               { key: "expandVirtualBuffer", label: "擴大 4 欄虛擬捲動緩衝區（防回捲變白）", desc: "延緩 FB 卸載已滑過的貼文（略增記憶體，切換後重新整理生效）；搭配自動回捲喚醒重繪" },
               { key: "hoverPlayVideo", label: "動態牆影片懸浮播放（僅限影片畫面區塊）", desc: "Feed 動態牆影片與內嵌 Reels/Watch 預設不自動播放，滑鼠移入影片畫面時有聲播放、移開暫停" },
               { key: "videoHotkeys", label: "影片進度與倍速快捷鍵", desc: "播放影片時按 ←/→ 快退/快進 5 秒、[/] 即時調整倍速（自動避開輸入框）" },
+              { key: "videoSeekBar", label: "影片／Reels 底部可點擊進度條", desc: "於播放或懸浮中的影片底部顯示可點擊／拖曳進度條與時間預覽（點擊不觸發暫停）" },
               { key: "reelPauseOnEnd", label: "所有影片播完自動暫停（取消循環）", desc: "動態牆影片、Reels 與 Watch 播放至結尾時自動暫停，避免重複循環洗腦" },
               { key: "reelsTitleHide", label: "Reels 播放時自動隱藏標題遮罩", desc: "播放 Reels 時淡出標題文字，暫停或移入滑鼠時恢復" },
               { key: "cleanRightRail", label: "隱藏右側欄（贊助／聯絡人／群聊）", desc: "移除右側欄區塊，釋放橫向瀏覽空間" },
@@ -3206,7 +3601,7 @@ function handleCommentSortHotkey(e) {
     return {
       ariaLabel: "FB Feed Enhancer Advanced Settings",
       title: "⚙️ Facebook Feed Enhancer — Settings",
-      subtitle: "v2.3.0 Control Center | Changes apply immediately and auto-save",
+      subtitle: "v2.5.0 Control Center | Changes apply immediately and auto-save",
       closeTitle: "Close settings",
       commentSectionTitle: "Comment Sorting & Hotkeys",
       commentSortLabel: "Default comment sort target",
@@ -3228,6 +3623,7 @@ function handleCommentSortHotkey(e) {
             { key: "expandVirtualBuffer", label: "Expand virtual scroll buffer (anti-blank scrollback)", desc: "Delays Facebook unloading scrolled posts in multi-column mode (reload to apply) + auto scroll-up wake" },
             { key: "hoverPlayVideo", label: "Feed video hover-to-play (video frame only)", desc: "Prevents Feed & embedded Reels/Watch autoplay; plays with sound on video frame hover and pauses on leave" },
             { key: "videoHotkeys", label: "Video seek & speed hotkeys", desc: "Press ←/→ to seek 5s, [/] to adjust speed (ignores text inputs)" },
+            { key: "videoSeekBar", label: "Clickable bottom seek bar for Videos & Reels", desc: "Shows a clickable & draggable progress bar with time preview at the bottom of playing/hovered videos" },
             { key: "reelPauseOnEnd", label: "Pause all videos at end instead of looping", desc: "Automatically pauses Feed videos, Reels & Watch when reaching the end" },
             { key: "reelsTitleHide", label: "Auto-hide Reels title overlay during playback", desc: "Fades out Reels caption text while playing; restores on pause or hover" },
             { key: "cleanRightRail", label: "Hide Right Rail (Sponsored / Contacts / Chats)", desc: "Removes the right sidebar to maximize feed width" },
@@ -3271,6 +3667,8 @@ function handleCommentSortHotkey(e) {
       const btn = document.getElementById("ffe-btn-hotkeys");
       if (btn) updateButtonStyle(btn, state.buttons.videoHotkeys);
       updateCategoryDots();
+    } else if (key === "videoSeekBar") {
+      if (typeof syncVideoSeekBar === "function") syncVideoSeekBar();
     } else if (key === "reelPauseOnEnd") {
       const btn = document.getElementById("ffe-btn-reel-pause");
       if (btn) updateButtonStyle(btn, state.buttons.reelPauseOnEnd);
@@ -3296,6 +3694,7 @@ function handleCommentSortHotkey(e) {
       expandVirtualBuffer: true,
       hoverPlayVideo: false,
       videoHotkeys: true,
+      videoSeekBar: true,
       reelPauseOnEnd: false,
       reelsTitleHide: true,
       cleanRightRail: false,
@@ -3319,6 +3718,7 @@ function handleCommentSortHotkey(e) {
 
     applyCleanerCSS();
     if (!state.buttons.reelsTitleHide) clearAllReelPlayingStates();
+    if (typeof syncVideoSeekBar === "function") syncVideoSeekBar();
     applyExtraContentFilters();
     if (state.buttons.sanitizeLinks && document.body) sanitizeLinksInRoot(document.body);
     syncSettingsModalValues();
@@ -4161,6 +4561,7 @@ function handleCommentSortHotkey(e) {
     state.lastAdHideAt = -1e9;
     invalidateRects();
     if (resources.styleTag) resources.styleTag.disabled = true;
+    if (typeof teardownVideoSeekBar === "function") teardownVideoSeekBar();
     setPanelVisibility(false);
     invalidateCache();
   }
@@ -4171,6 +4572,7 @@ function handleCommentSortHotkey(e) {
     state.lastHref = href;
     // 路由切換或由影片頁返回動態牆時，強制全域停播所有非 PiP 影片並清空手動鎖定
     if (typeof pauseAllVideos === "function") pauseAllVideos(null, true);
+    if (typeof hideVideoSeekBar === "function") hideVideoSeekBar();
     const path = window.location.pathname;
     const pathChanged = path !== state.lastPath;
     state.lastPath = path;
@@ -4285,11 +4687,15 @@ function handleCommentSortHotkey(e) {
     registerEventListener(document, "mouseover", handleMouseOver, { passive: true });
     registerEventListener(document, "pointerdown", markUserInteracted, { passive: true, capture: true });
     registerEventListener(document, "pointermove", handleHoverVideoPointerMove, { passive: true });
+    registerEventListener(document, "pointermove", handleSeekBarPointerMove, { passive: true });
     registerEventListener(document.documentElement, "mouseleave", handleDocumentMouseLeave, { passive: true });
     registerEventListener(window, "blur", handleWindowBlurStop, { passive: true });
     registerEventListener(document, "click", onClick, { passive: true });
     registerEventListener(document, "click", handleHoverVideoClick, { passive: true });
     registerEventListener(document, "click", handleLinkClickSanitize, { capture: true });
+    registerEventListener(document, "mouseover", handleLinkClickSanitize, { passive: true, capture: true });
+    registerEventListener(document, "mousedown", handleLinkClickSanitize, { passive: true, capture: true });
+    registerEventListener(document, "focusin", handleLinkClickSanitize, { passive: true, capture: true });
     registerEventListener(document, "keydown", handleCommentSortHotkey);
     registerEventListener(window, "keydown", handleMediaHotkeys, { capture: true });
     registerEventListener(window, "keydown", handleGlobalStopKeydown, { capture: true });
@@ -4308,6 +4714,11 @@ function handleCommentSortHotkey(e) {
     registerEventListener(document, "pause", handleReelVideoEvent, { passive: true, capture: true });
     registerEventListener(document, "ended", handleVideoEndedForPause, { passive: true, capture: true });
     registerEventListener(document, "ended", handleReelVideoEvent, { passive: true, capture: true });
+    registerEventListener(document, "play", handleSeekBarVideoEvent, { passive: true, capture: true });
+    registerEventListener(document, "playing", handleSeekBarVideoEvent, { passive: true, capture: true });
+    registerEventListener(document, "timeupdate", handleSeekBarVideoEvent, { passive: true, capture: true });
+    registerEventListener(document, "pause", handleSeekBarVideoEvent, { passive: true, capture: true });
+    registerEventListener(document, "ended", handleSeekBarVideoEvent, { passive: true, capture: true });
     registerEventListener(document, "visibilitychange", onVisibility);
     registerEventListener(window, "pagehide", handlePageHide);
     registerEventListener(window, "pageshow", handlePageShow);

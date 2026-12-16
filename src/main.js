@@ -97,6 +97,7 @@
     state.lastAdHideAt = -1e9;
     invalidateRects();
     if (resources.styleTag) resources.styleTag.disabled = true;
+    if (typeof teardownVideoSeekBar === "function") teardownVideoSeekBar();
     setPanelVisibility(false);
     invalidateCache();
   }
@@ -107,6 +108,7 @@
     state.lastHref = href;
     // 路由切換或由影片頁返回動態牆時，強制全域停播所有非 PiP 影片並清空手動鎖定
     if (typeof pauseAllVideos === "function") pauseAllVideos(null, true);
+    if (typeof hideVideoSeekBar === "function") hideVideoSeekBar();
     const path = window.location.pathname;
     const pathChanged = path !== state.lastPath;
     state.lastPath = path;
@@ -221,11 +223,15 @@
     registerEventListener(document, "mouseover", handleMouseOver, { passive: true });
     registerEventListener(document, "pointerdown", markUserInteracted, { passive: true, capture: true });
     registerEventListener(document, "pointermove", handleHoverVideoPointerMove, { passive: true });
+    registerEventListener(document, "pointermove", handleSeekBarPointerMove, { passive: true });
     registerEventListener(document.documentElement, "mouseleave", handleDocumentMouseLeave, { passive: true });
     registerEventListener(window, "blur", handleWindowBlurStop, { passive: true });
     registerEventListener(document, "click", onClick, { passive: true });
     registerEventListener(document, "click", handleHoverVideoClick, { passive: true });
     registerEventListener(document, "click", handleLinkClickSanitize, { capture: true });
+    registerEventListener(document, "mouseover", handleLinkClickSanitize, { passive: true, capture: true });
+    registerEventListener(document, "mousedown", handleLinkClickSanitize, { passive: true, capture: true });
+    registerEventListener(document, "focusin", handleLinkClickSanitize, { passive: true, capture: true });
     registerEventListener(document, "keydown", handleCommentSortHotkey);
     registerEventListener(window, "keydown", handleMediaHotkeys, { capture: true });
     registerEventListener(window, "keydown", handleGlobalStopKeydown, { capture: true });
@@ -244,6 +250,11 @@
     registerEventListener(document, "pause", handleReelVideoEvent, { passive: true, capture: true });
     registerEventListener(document, "ended", handleVideoEndedForPause, { passive: true, capture: true });
     registerEventListener(document, "ended", handleReelVideoEvent, { passive: true, capture: true });
+    registerEventListener(document, "play", handleSeekBarVideoEvent, { passive: true, capture: true });
+    registerEventListener(document, "playing", handleSeekBarVideoEvent, { passive: true, capture: true });
+    registerEventListener(document, "timeupdate", handleSeekBarVideoEvent, { passive: true, capture: true });
+    registerEventListener(document, "pause", handleSeekBarVideoEvent, { passive: true, capture: true });
+    registerEventListener(document, "ended", handleSeekBarVideoEvent, { passive: true, capture: true });
     registerEventListener(document, "visibilitychange", onVisibility);
     registerEventListener(window, "pagehide", handlePageHide);
     registerEventListener(window, "pageshow", handlePageShow);

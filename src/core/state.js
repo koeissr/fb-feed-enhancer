@@ -32,6 +32,7 @@
       volume: GM_getValue("volumeEnabled", false),
       speed: GM_getValue("speedEnabled", false),
       videoHotkeys: GM_getValue("videoHotkeysEnabled", true),
+      videoSeekBar: GM_getValue("videoSeekBarEnabled", true),
       reelPauseOnEnd: GM_getValue("reelPauseOnEndEnabled", false),
       columns: GM_getValue("columnsEnabled", false),
       height: GM_getValue("heightEnabled", false),

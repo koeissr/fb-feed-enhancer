@@ -1,5 +1,24 @@
 # Changelog
 
+## v2.5.0 (2026-12-16)
+
+### Added
+- **影片／Reels 底部可點擊與拖曳進度條（`videoSeekBar`）**：
+  - 於播放中或滑鼠懸浮的可見影片底部動態顯示單一共用輕量進度條（`#ffe-video-seekbar`），支援點擊跳轉、按住拖曳與即時 `mm:ss / mm:ss` 時間氣泡預覽。
+  - 全程攔截指標與點擊事件冒泡，跳轉時間軸時不觸發 Facebook 原生暫停或開啟貼文；自動排除已屏蔽廣告影片、PiP 影片、橫向小卡與燈箱後方背景影片。
+  - 於雙語進階設定彈窗新增獨立開關（預設開啟）並納入一鍵重置與路由切換／頁離清理生命週期。
+
+### Changed
+- **修復 Tampermonkey v5.x 重啟後標題跳回簡體問題（保留繁／簡雙語並補齊回退）**：
+  - 於 `src/meta.js` 補齊 `@name:zh`、`@name:zh-Hant`、`@name:zh-HK` 與對應 `@description:*` 繁體回退標籤，並將 `@name:zh-CN`／`@description:zh-CN` 調整至 `@name:zh-TW` 之前，徹底避免冷啟動前綴模糊匹配被簡體覆蓋。
+- **全面重構多語系標題與簡介（方案 A 分層收束定稿）**：
+  - 標題以 `Facebook` 開頭直擊核心痛點（去廣告、所有留言、防自動重整、Reels 淨化、去登入牆），簡介明確傳達零聯網權限與 8+ 項整合功能。
+- **強化外連與站內網址淨化（`link_sanitizer.js`）**：
+  - 補齊 `l.messenger.com` 跳轉解包；採站內／站外差異化追蹤碼清單（站外保留 `?h=`/`?ref=`/`?acontext=` 避免破壞外部站點功能，同時額外移除 `utm_*`、`gclid`、`igshid`；站內清除 `__xts__*`、`comment_tracking`、`refsrc`、`c[*]`）。
+  - 清理時移除 `onmouseover`／`onclick` 防止 Facebook 改回跳轉網址，並於 `mouseover`、`mousedown`、`focusin`、`click` 捕獲階段即時淨化，讓右鍵複製連結亦直接取得乾淨網址。
+- **同步無文字判定選擇器防誤判微調（`config.js`）**：
+  - `TIME_LINK_SELECTOR` 由 AND 放寬為 `a[aria-describedby][target="_blank"],a[aria-labelledby][target="_blank"]`（OR 條件）；`STORY_MSG_SELECTOR` 補上 `[data-ad-comet-preview="message"]` 與 `[data-ad-preview="message"]` 備援。
+
 ## v2.3.3 (2026-12-13)
 
 ### Fixed
