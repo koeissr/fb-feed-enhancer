@@ -7,7 +7,7 @@
 // @name:zh-HK         Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
 // @name:zh-TW         Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
 // @namespace          https://github.com/koeissr/fb-feed-enhancer
-// @version            2.7.0
+// @version            2.7.1
 // @description        One zero-network-permission userscript with 9+ Facebook upgrades: multi-column scroll fix, hover fullscreen image lightbox (zoom & multi-photo switch), block tab auto-refresh, All/Newest comments, full media suite (hover play/seek bar/speed/PiP/Reels no-loop & title hide), deep UI cleaner, guest login-wall bypass, link sanitizer & Ad/Meta AI/keyword filter. Based on Dxzy's Worker's Wisdom DX (MIT).
 // @description:en     One zero-network-permission userscript with 9+ Facebook upgrades: multi-column scroll fix, hover fullscreen image lightbox (zoom & multi-photo switch), block tab auto-refresh, All/Newest comments, full media suite (hover play/seek bar/speed/PiP/Reels no-loop & title hide), deep UI cleaner, guest login-wall bypass, link sanitizer & Ad/Meta AI/keyword filter. Based on Dxzy's Worker's Wisdom DX (MIT).
 // @description:zh-CN  1 个零联网权限脚本整合 9+ 项 FB 核心增强：多栏排版防回滚、贴文图片悬停全屏幻灯片（滚轮缩放／左右切图）、防切标签页自动刷新、默认切换全部/最新评论、完整视频强化（悬停播放／可点进度条／倍速／PiP／Reels 防重播与隐藏标题）、界面深度净化、访客去登录墙、外链净化、广告／Meta AI／关键词黑名单，搭配 4 分类抽屉与双语设置弹窗。改编自 Dxzy 之 Worker's Wisdom DX (MIT)。
@@ -3560,9 +3560,18 @@ function occupiedByControl(target) {
   function resolveFilterCardRoot(node) {
     if (!node || !node.isConnected) return null;
     if (node.closest('[role="dialog"]')) return null;
+    const flexItem = node.closest(CONFIG.FLEX_ITEM_SELECTOR);
+    if (
+      flexItem &&
+      flexItem !== document.body &&
+      flexItem.getAttribute("role") !== "feed" &&
+      flexItem.getAttribute("role") !== "main" &&
+      flexItem.querySelectorAll("[aria-posinset]").length <= 1
+    ) {
+      return flexItem;
+    }
     const card =
       node.closest("[aria-posinset]") ||
-      node.closest(CONFIG.FLEX_ITEM_SELECTOR) ||
       node.closest('div[role="feed"] > div') ||
       node;
     if (!card || card === document.body || card.getAttribute("role") === "feed" || card.getAttribute("role") === "main") {
@@ -4614,7 +4623,7 @@ function handleCommentSortHotkey(e) {
       return {
         ariaLabel: "Facebook 全能淨化與多欄增強器 進階設定",
         title: "⚙️ Facebook 全能淨化與多欄增強器 — 進階設定",
-        subtitle: "v2.7.0 控制中心｜所有設定即時生效並自動儲存",
+        subtitle: "v2.7.1 控制中心｜所有設定即時生效並自動儲存",
         closeTitle: "關閉設定視窗",
         lightboxModeLabel: "圖片／影片幻燈片觸發方式",
         lightboxModeDesc: "自游標完全靜止起算觸發（可於影片媒體抽屜微調 400~1200ms）；圖外靜止 600ms 或點擊圖外／ESC 自動退出",
@@ -4638,7 +4647,7 @@ function handleCommentSortHotkey(e) {
           {
             title: "介面淨化與播放體驗",
             items: [
-              { key: "expandVirtualBuffer", label: "擴大 4 欄虛擬捲動緩衝區（防回捲變白）", desc: "延緩 FB 卸載已滑過的貼文（略增記憶體，切換後重新整理生效）；搭配自動回捲喚醒重繪" },
+              { key: "expandVirtualBuffer", label: "擴大 4 欄虛擬捲動緩衝區（延緩回捲空白）", desc: "延緩 FB 卸載已滑過的貼文（深度瀏覽仍受限於 FB 原生虛擬化回收，切換後重新整理生效）" },
               { key: "hoverPlayVideo", label: "動態牆影片懸浮播放（僅限影片畫面區塊）", desc: "Feed 動態牆影片與內嵌 Reels/Watch 預設不自動播放，滑鼠移入影片畫面時有聲播放、移開暫停" },
               { key: "videoHotkeys", label: "影片進度與倍速快捷鍵", desc: "播放影片時按 ←/→ 快退/快進 5 秒、[/] 即時調整倍速（自動避開輸入框）" },
               { key: "videoSeekBar", label: "影片／Reels 底部可點擊進度條", desc: "於播放或懸浮中的影片底部顯示可點擊／拖曳進度條與時間預覽（點擊不觸發暫停）" },
@@ -4674,7 +4683,7 @@ function handleCommentSortHotkey(e) {
     return {
       ariaLabel: "FB Feed Enhancer Advanced Settings",
       title: "⚙️ Facebook All-in-One Cleaner & Enhancer — Settings",
-      subtitle: "v2.7.0 Control Center | Changes apply immediately and auto-save",
+      subtitle: "v2.7.1 Control Center | Changes apply immediately and auto-save",
       closeTitle: "Close settings",
       lightboxModeLabel: "Media Lightbox Trigger Mode",
       lightboxModeDesc: "Triggers after pointer rests still (400-1200ms adjustable in Media drawer); auto-exits after 600ms outside media or click/ESC",
@@ -4698,7 +4707,7 @@ function handleCommentSortHotkey(e) {
         {
           title: "UI Cleaner & Playback",
           items: [
-            { key: "expandVirtualBuffer", label: "Expand virtual scroll buffer (anti-blank scrollback)", desc: "Delays Facebook unloading scrolled posts in multi-column mode (reload to apply) + auto scroll-up wake" },
+            { key: "expandVirtualBuffer", label: "Expand virtual scroll buffer (mitigate blank scrollback)", desc: "Delays Facebook unloading scrolled posts in multi-column mode (deep scrollback still subject to FB virtualization; reload to apply)" },
             { key: "hoverPlayVideo", label: "Feed video hover-to-play (video frame only)", desc: "Prevents Feed & embedded Reels/Watch autoplay; plays with sound on video frame hover and pauses on leave" },
             { key: "videoHotkeys", label: "Video seek & speed hotkeys", desc: "Press ←/→ to seek 5s, [/] to adjust speed (ignores text inputs)" },
             { key: "videoSeekBar", label: "Clickable bottom seek bar for Videos & Reels", desc: "Shows a clickable & draggable progress bar with time preview at the bottom of playing/hovered videos" },

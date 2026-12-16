@@ -14,9 +14,18 @@
   function resolveFilterCardRoot(node) {
     if (!node || !node.isConnected) return null;
     if (node.closest('[role="dialog"]')) return null;
+    const flexItem = node.closest(CONFIG.FLEX_ITEM_SELECTOR);
+    if (
+      flexItem &&
+      flexItem !== document.body &&
+      flexItem.getAttribute("role") !== "feed" &&
+      flexItem.getAttribute("role") !== "main" &&
+      flexItem.querySelectorAll("[aria-posinset]").length <= 1
+    ) {
+      return flexItem;
+    }
     const card =
       node.closest("[aria-posinset]") ||
-      node.closest(CONFIG.FLEX_ITEM_SELECTOR) ||
       node.closest('div[role="feed"] > div') ||
       node;
     if (!card || card === document.body || card.getAttribute("role") === "feed" || card.getAttribute("role") === "main") {

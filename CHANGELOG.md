@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.7.1 (2026-12-16)
+
+### Fixed
+- **徹底消除多欄排版下隱藏廣告／推薦／黑名單貼文後殘留的空欄位**：
+  - 於 `src/modules/content_filter.js` (`resolveFilterCardRoot`) 優先將 `data-ffe-filtered="1"` 升格標記至外層多欄 Flex Item（搭配 `querySelectorAll("[aria-posinset]").length <= 1` 單貼文防誤殺守衛），維持純 CSS 非破壞式隱藏（零 React DOM 崩潰風險），後方貼文自動往前遞補不再留白。
+
 ## v2.7.0 (2026-12-16)
 
 ### Changed
