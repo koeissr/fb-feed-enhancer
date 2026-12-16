@@ -64,7 +64,7 @@
       }
       return;
     }
-    const headings = document.querySelectorAll('div[role="main"] h3, div[role="main"] h4, div[role="main"] span[dir="auto"]');
+    const headings = document.querySelectorAll('div[role="main"] h3, div[role="main"] h4');
     for (let i = 0; i < headings.length; i++) {
       const el = headings[i];
       const txt = (el.textContent || "").trim();

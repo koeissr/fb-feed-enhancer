@@ -7,7 +7,7 @@
 // @name:zh-HK         Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
 // @name:zh-TW         Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
 // @namespace          https://github.com/koeissr/fb-feed-enhancer
-// @version            2.7.1
+// @version            2.7.2
 // @description        One zero-network-permission userscript with 9+ Facebook upgrades: multi-column scroll fix, hover fullscreen image lightbox (zoom & multi-photo switch), block tab auto-refresh, All/Newest comments, full media suite (hover play/seek bar/speed/PiP/Reels no-loop & title hide), deep UI cleaner, guest login-wall bypass, link sanitizer & Ad/Meta AI/keyword filter. Based on Dxzy's Worker's Wisdom DX (MIT).
 // @description:en     One zero-network-permission userscript with 9+ Facebook upgrades: multi-column scroll fix, hover fullscreen image lightbox (zoom & multi-photo switch), block tab auto-refresh, All/Newest comments, full media suite (hover play/seek bar/speed/PiP/Reels no-loop & title hide), deep UI cleaner, guest login-wall bypass, link sanitizer & Ad/Meta AI/keyword filter. Based on Dxzy's Worker's Wisdom DX (MIT).
 // @description:zh-CN  1 个零联网权限脚本整合 9+ 项 FB 核心增强：多栏排版防回滚、贴文图片悬停全屏幻灯片（滚轮缩放／左右切图）、防切标签页自动刷新、默认切换全部/最新评论、完整视频强化（悬停播放／可点进度条／倍速／PiP／Reels 防重播与隐藏标题）、界面深度净化、访客去登录墙、外链净化、广告／Meta AI／关键词黑名单，搭配 4 分类抽屉与双语设置弹窗。改编自 Dxzy 之 Worker's Wisdom DX (MIT)。
@@ -214,6 +214,8 @@ const HAS_SCROLL_END = "onscrollend" in window;
     likeReadyAt: 0,
     pendingLike: null,
     lastPumpTime: 0,
+    lastHeavyFilterTime: -1e9,
+    lastSanitizeTime: -1e9,
     lastPruneTime: 0,
     lastAdHideAt: -1e9,
     adPrimed: false,
@@ -874,7 +876,7 @@ function occupiedByControl(target) {
     if (typeof NativeIO !== "function") return;
     ioHookInstalled = true;
 
-    const BUFFER_PX = 4800;
+    const BUFFER_PX = 1800;
     const WrappedIO = function (callback, options) {
       if (!internalIOCreating && state.buttons.expandVirtualBuffer && (!options || !options.root)) {
         const nextOpts = options ? Object.assign({}, options) : {};
@@ -1026,7 +1028,7 @@ function occupiedByControl(target) {
       }
       return;
     }
-    const headings = document.querySelectorAll('div[role="main"] h3, div[role="main"] h4, div[role="main"] span[dir="auto"]');
+    const headings = document.querySelectorAll('div[role="main"] h3, div[role="main"] h4');
     for (let i = 0; i < headings.length; i++) {
       const el = headings[i];
       const txt = (el.textContent || "").trim();
@@ -4492,7 +4494,7 @@ function handleCommentSortHotkey(e) {
     if (!state.isActivePage || isDocumentTrulyHidden()) return;
     const t = performance.now();
     if ((state.buttons.like || state.buttons.otherExpand) && !isScrolling(t)) hoverAct(e, t);
-    pump(false);
+    if (t - state.lastPumpTime >= CONFIG.PUMP_MIN_INTERVAL_MS) pump(false);
   }
   function pump(force) {
     if (!state.isActivePage || isDocumentTrulyHidden()) return;
@@ -4500,12 +4502,20 @@ function handleCommentSortHotkey(e) {
     if (!force && t - state.lastPumpTime < CONFIG.PUMP_MIN_INTERVAL_MS) return;
     state.lastPumpTime = t;
     if (state.fullSeedPending || pendingRoots.size) drainRoots();
-    applyLoginWallRemoval();
-    applyExtraContentFilters();
-    markStoriesReelsBlocks();
-    if (state.buttons.sanitizeLinks && document.body) sanitizeLinksInRoot(document.body);
-    if (state.buttons.adHide || state.buttons.hideSuggested) {
-      state.adPrimed = true;
+    const hasActiveDialog = getActiveFbDialogs().length > 0;
+    // 開啟貼文燈箱時凍結背景首頁重掃，並對高耗時全頁操作施加獨立長週期節流
+    if (force || (!hasActiveDialog && t - state.lastHeavyFilterTime >= 1200)) {
+      state.lastHeavyFilterTime = t;
+      applyLoginWallRemoval();
+      applyExtraContentFilters();
+      markStoriesReelsBlocks();
+      if (state.buttons.adHide || state.buttons.hideSuggested) {
+        state.adPrimed = true;
+      }
+    }
+    if (state.buttons.sanitizeLinks && document.body && (force || (!hasActiveDialog && t - state.lastSanitizeTime >= 3000))) {
+      state.lastSanitizeTime = t;
+      sanitizeLinksInRoot(document.body);
     }
     resolveUnlikeChecks(t);
     if (!isScrolling(t)) {
@@ -4623,7 +4633,7 @@ function handleCommentSortHotkey(e) {
       return {
         ariaLabel: "Facebook 全能淨化與多欄增強器 進階設定",
         title: "⚙️ Facebook 全能淨化與多欄增強器 — 進階設定",
-        subtitle: "v2.7.1 控制中心｜所有設定即時生效並自動儲存",
+        subtitle: "v2.7.2 控制中心｜所有設定即時生效並自動儲存",
         closeTitle: "關閉設定視窗",
         lightboxModeLabel: "圖片／影片幻燈片觸發方式",
         lightboxModeDesc: "自游標完全靜止起算觸發（可於影片媒體抽屜微調 400~1200ms）；圖外靜止 600ms 或點擊圖外／ESC 自動退出",
@@ -4683,7 +4693,7 @@ function handleCommentSortHotkey(e) {
     return {
       ariaLabel: "FB Feed Enhancer Advanced Settings",
       title: "⚙️ Facebook All-in-One Cleaner & Enhancer — Settings",
-      subtitle: "v2.7.1 Control Center | Changes apply immediately and auto-save",
+      subtitle: "v2.7.2 Control Center | Changes apply immediately and auto-save",
       closeTitle: "Close settings",
       lightboxModeLabel: "Media Lightbox Trigger Mode",
       lightboxModeDesc: "Triggers after pointer rests still (400-1200ms adjustable in Media drawer); auto-exits after 600ms outside media or click/ESC",
@@ -5720,6 +5730,10 @@ function handleCommentSortHotkey(e) {
       clearInterval(resources.cycleTimer);
       resources.cycleTimer = 0;
     }
+    if (navPumpTimer) {
+      clearTimeout(navPumpTimer);
+      navPumpTimer = 0;
+    }
     resources.observers.dom?.disconnect?.();
     resources.observers.dom = null;
     resources.observers.interactive?.disconnect?.();
@@ -5747,6 +5761,10 @@ function handleCommentSortHotkey(e) {
     setPanelVisibility(false);
     invalidateCache();
   }
+  let navPumpTimer = 0;
+  function isOverlayPostRoute(path) {
+    return /^\/(?:[^/]+\/(?:posts|videos)|groups\/[^/]+\/permalink|permalink\.php|photo)\b/i.test(path || "");
+  }
   function handleNavigation() {
     if (!document.body) return;
     const href = window.location.href;
@@ -5762,23 +5780,36 @@ function handleCommentSortHotkey(e) {
     const wasActive = state.isActivePage;
     state.isActivePage = isAllowedPage();
     invalidateCache();
-    invalidateRects();
     state.pendingLike = null;
     state.scrolling = false;
     state.adPrimed = false;
     state.lastAdHideAt = -1e9;
+    if (navPumpTimer) {
+      clearTimeout(navPumpTimer);
+      navPumpTimer = 0;
+    }
     if (state.isActivePage) {
       if (!wasActive) setupObservers();
       createControlPanel();
       setPanelVisibility(true);
-      applyMultiColumnCSS();
-      applyCleanerCSS();
-      clearAllReelPlayingStates();
-      applyLoginWallRemoval();
-      if (!wasActive || pathChanged) state.fullSeedPending = true;
-      if (!wasActive) refreshVideoList();
+      const isModalNav = wasActive && pathChanged && isOverlayPostRoute(path) && !!document.querySelector('[role="feed"]');
+      if (!isModalNav) {
+        invalidateRects();
+        applyMultiColumnCSS();
+        applyCleanerCSS();
+        clearAllReelPlayingStates();
+        applyLoginWallRemoval();
+        if (!wasActive || pathChanged) state.fullSeedPending = true;
+        if (!wasActive) refreshVideoList();
+      }
       syncCycleTimer(false);
-      pump(true);
+      // 讓出主執行緒，避免在 Facebook history.pushState 堆疊內同步重掃卡死貼文燈箱渲染
+      navPumpTimer = setTimeout(() => {
+        navPumpTimer = 0;
+        if (state.isActivePage && !isDocumentTrulyHidden()) {
+          pump(!isModalNav);
+        }
+      }, isModalNav ? 180 : 80);
     } else if (wasActive) {
       teardownActivePage();
     }

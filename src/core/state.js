@@ -71,6 +71,8 @@
     likeReadyAt: 0,
     pendingLike: null,
     lastPumpTime: 0,
+    lastHeavyFilterTime: -1e9,
+    lastSanitizeTime: -1e9,
     lastPruneTime: 0,
     lastAdHideAt: -1e9,
     adPrimed: false,

@@ -520,7 +520,7 @@ async function main() {
     assert.notEqual(w7Result.afterReset.keyword, "none", "重置後關鍵字貼文應恢復");
     console.log(`  [PASS] W7 內容過濾與關鍵字黑名單 (normal=${w7Result.filtered.normal}, filtered=[metaAI/pymk/kw]=none -> reset restored)`);
 
-    // --- W11: 擴大虛擬化緩衝區 (IntersectionObserver rootMargin >= 4800px) ---
+    // --- W11: 擴大虛擬化緩衝區 (IntersectionObserver rootMargin >= 1800px) ---
     const w11Result = await cdp.eval(`(() => {
       const io = new IntersectionObserver(() => {}, { root: null, rootMargin: "100px 0px" });
       const wrapped = !!window.IntersectionObserver.__ffeWrapped;
@@ -529,7 +529,7 @@ async function main() {
       return { wrapped, rootMargin };
     })()`);
     assert.equal(w11Result.wrapped, true, "IntersectionObserver 應已掛載虛擬化緩衝區擴增鉤子");
-    assert.ok(w11Result.rootMargin.includes("4800px"), `rootMargin 應擴大至 4800px，實測為 ${w11Result.rootMargin}`);
+    assert.ok(w11Result.rootMargin.includes("1800px"), `rootMargin 應擴大至 1800px，實測為 ${w11Result.rootMargin}`);
     console.log(`  [PASS] W11 4 欄虛擬化緩衝區擴增 (wrapped=${w11Result.wrapped}, rootMargin="${w11Result.rootMargin}")`);
 
     // --- W12: 版面即時數值標籤、移除 ↔️、統一倍速 ⏩、快捷鍵 [/] & →、Reels 播完暫停 ---

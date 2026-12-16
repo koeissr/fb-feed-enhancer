@@ -1,4 +1,4 @@
-## 為什麼選擇本腳本？（1 支取代 9+ 個常見 Facebook 腳本）
+## 為什麼選擇本腳本？（1 次通吃 9+ 個常見 Facebook 強化功能的全餐化腳本）
 
 受夠了裝一堆互相打架的 Facebook 腳本嗎？本腳本採 **100% 開源無混淆、零外部網路權限**（僅宣告 `GM_setValue`、`GM_getValue`、`unsafeWindow` 三項最小權限），將電腦版 Facebook（`www.facebook.com` / `web.facebook.com`）最痛的 9 大類瀏覽與影音需求，整合成一套清爽的 **4 分類橫拉抽屜**與**雙語進階設定彈窗**：
 

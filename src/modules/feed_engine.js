@@ -657,7 +657,7 @@
     if (!state.isActivePage || isDocumentTrulyHidden()) return;
     const t = performance.now();
     if ((state.buttons.like || state.buttons.otherExpand) && !isScrolling(t)) hoverAct(e, t);
-    pump(false);
+    if (t - state.lastPumpTime >= CONFIG.PUMP_MIN_INTERVAL_MS) pump(false);
   }
   function pump(force) {
     if (!state.isActivePage || isDocumentTrulyHidden()) return;
@@ -665,12 +665,20 @@
     if (!force && t - state.lastPumpTime < CONFIG.PUMP_MIN_INTERVAL_MS) return;
     state.lastPumpTime = t;
     if (state.fullSeedPending || pendingRoots.size) drainRoots();
-    applyLoginWallRemoval();
-    applyExtraContentFilters();
-    markStoriesReelsBlocks();
-    if (state.buttons.sanitizeLinks && document.body) sanitizeLinksInRoot(document.body);
-    if (state.buttons.adHide || state.buttons.hideSuggested) {
-      state.adPrimed = true;
+    const hasActiveDialog = getActiveFbDialogs().length > 0;
+    // 開啟貼文燈箱時凍結背景首頁重掃，並對高耗時全頁操作施加獨立長週期節流
+    if (force || (!hasActiveDialog && t - state.lastHeavyFilterTime >= 1200)) {
+      state.lastHeavyFilterTime = t;
+      applyLoginWallRemoval();
+      applyExtraContentFilters();
+      markStoriesReelsBlocks();
+      if (state.buttons.adHide || state.buttons.hideSuggested) {
+        state.adPrimed = true;
+      }
+    }
+    if (state.buttons.sanitizeLinks && document.body && (force || (!hasActiveDialog && t - state.lastSanitizeTime >= 3000))) {
+      state.lastSanitizeTime = t;
+      sanitizeLinksInRoot(document.body);
     }
     resolveUnlikeChecks(t);
     if (!isScrolling(t)) {

@@ -20,7 +20,7 @@
     if (typeof NativeIO !== "function") return;
     ioHookInstalled = true;
 
-    const BUFFER_PX = 4800;
+    const BUFFER_PX = 1800;
     const WrappedIO = function (callback, options) {
       if (!internalIOCreating && state.buttons.expandVirtualBuffer && (!options || !options.root)) {
         const nextOpts = options ? Object.assign({}, options) : {};

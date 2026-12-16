@@ -75,6 +75,10 @@
       clearInterval(resources.cycleTimer);
       resources.cycleTimer = 0;
     }
+    if (navPumpTimer) {
+      clearTimeout(navPumpTimer);
+      navPumpTimer = 0;
+    }
     resources.observers.dom?.disconnect?.();
     resources.observers.dom = null;
     resources.observers.interactive?.disconnect?.();
@@ -102,6 +106,10 @@
     setPanelVisibility(false);
     invalidateCache();
   }
+  let navPumpTimer = 0;
+  function isOverlayPostRoute(path) {
+    return /^\/(?:[^/]+\/(?:posts|videos)|groups\/[^/]+\/permalink|permalink\.php|photo)\b/i.test(path || "");
+  }
   function handleNavigation() {
     if (!document.body) return;
     const href = window.location.href;
@@ -117,23 +125,36 @@
     const wasActive = state.isActivePage;
     state.isActivePage = isAllowedPage();
     invalidateCache();
-    invalidateRects();
     state.pendingLike = null;
     state.scrolling = false;
     state.adPrimed = false;
     state.lastAdHideAt = -1e9;
+    if (navPumpTimer) {
+      clearTimeout(navPumpTimer);
+      navPumpTimer = 0;
+    }
     if (state.isActivePage) {
       if (!wasActive) setupObservers();
       createControlPanel();
       setPanelVisibility(true);
-      applyMultiColumnCSS();
-      applyCleanerCSS();
-      clearAllReelPlayingStates();
-      applyLoginWallRemoval();
-      if (!wasActive || pathChanged) state.fullSeedPending = true;
-      if (!wasActive) refreshVideoList();
+      const isModalNav = wasActive && pathChanged && isOverlayPostRoute(path) && !!document.querySelector('[role="feed"]');
+      if (!isModalNav) {
+        invalidateRects();
+        applyMultiColumnCSS();
+        applyCleanerCSS();
+        clearAllReelPlayingStates();
+        applyLoginWallRemoval();
+        if (!wasActive || pathChanged) state.fullSeedPending = true;
+        if (!wasActive) refreshVideoList();
+      }
       syncCycleTimer(false);
-      pump(true);
+      // 讓出主執行緒，避免在 Facebook history.pushState 堆疊內同步重掃卡死貼文燈箱渲染
+      navPumpTimer = setTimeout(() => {
+        navPumpTimer = 0;
+        if (state.isActivePage && !isDocumentTrulyHidden()) {
+          pump(!isModalNav);
+        }
+      }, isModalNav ? 180 : 80);
     } else if (wasActive) {
       teardownActivePage();
     }

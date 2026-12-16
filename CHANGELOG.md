@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.7.2 (2026-12-16)
+
+### Fixed
+- **徹底修復從貼文牆點擊「觀看留言」開啟貼文燈箱／專頁時嚴重卡頓（5～10 秒）之效能瓶頸**：
+  - `src/main.js` (`handleNavigation`)：將 `history.pushState` 導航後重掃改為非同步讓出主執行緒（`setTimeout`），且開啟貼文／社團燈箱路由（`/permalink/`、`/posts/`、`/photo/`）時禁止重掃背景首頁數百篇貼文，讓 Facebook React 秒開燈箱與留言。
+  - `src/modules/feed_engine.js` (`pump` / `handleMouseOver`)：移除滑鼠移動無條件呼叫 `pump(false)` 之高頻空轉；對全頁過濾／登入牆／外連補掃加上獨立長週期節流（`1200ms` / `3000ms`），且開啟貼文燈箱時凍結背景首頁全頁掃描。
+  - `src/modules/ui_cleaner.js` (`markStoriesReelsBlocks`)：移除全頁掃描數千個 `span[dir="auto"]`，限定僅掃 `h3, h4`。
+  - `src/modules/scroll_recovery.js`：將虛擬化緩衝區調回效能平衡值 `1800px`，避免 4 欄長時瀏覽累積數萬 DOM 節點拖垮點擊反應。
+
 ## v2.7.1 (2026-12-16)
 
 ### Fixed
