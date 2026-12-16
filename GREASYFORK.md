@@ -16,6 +16,19 @@
 
 ---
 
+## 實機畫面預覽
+
+### 1. 四欄緊密無廣告動態牆 ＋ 左側 4 分類橫拉抽屜
+![四欄動態牆與左側精簡分類抽屜](https://raw.githubusercontent.com/koeissr/fb-feed-enhancer/main/assets/preview-multicolumn-drawer.jpg)
+
+### 2. 圖影混合懸浮全畫面幻燈片 ＋ 上方全功能影音操控列
+![媒體懸浮全畫面幻燈片與上方操控列](https://raw.githubusercontent.com/koeissr/fb-feed-enhancer/main/assets/preview-media-lightbox.jpg)
+
+### 3. 柔和淺色雙語進階設定中心（即時生效、自動記憶）
+![雙語進階設定控制中心](https://raw.githubusercontent.com/koeissr/fb-feed-enhancer/main/assets/preview-settings-modal.jpg)
+
+---
+
 ## 歷次重大版本更新紀錄（Major Releases）
 
 ### v2.9.0 (2026-12-16) — 幻燈片影音全操控列、自動連播退場與下一張原圖預載

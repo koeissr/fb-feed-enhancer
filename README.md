@@ -16,7 +16,20 @@
 1. 先於瀏覽器安裝 [Tampermonkey](https://www.tampermonkey.net/) 或 [Violentmonkey](https://violentmonkey.github.io/)。
 2. 任選以下來源一鍵安裝（支援自動更新）：
    - 👉 **[GitHub Raw 一鍵安裝](https://raw.githubusercontent.com/koeissr/fb-feed-enhancer/main/fb-feed-enhancer.user.js)**
-   - 👉 **[Greasy Fork 腳本頁](https://greasyfork.org/zh-TW)**（搜尋 `Facebook Feed Enhancer` 或 `FB 動態牆增強器`）
+   - 👉 **[Greasy Fork 腳本頁](https://greasyfork.org/zh-TW/scripts/606416)**
+
+### 實機畫面預覽
+
+| 四欄緊密無廣告動態牆 ＋ 橫拉抽屜 | 圖影混合全畫面幻燈片 ＋ 上方影音操控列 |
+| :---: | :---: |
+| ![四欄動態牆與抽屜](https://raw.githubusercontent.com/koeissr/fb-feed-enhancer/main/assets/preview-multicolumn-drawer.jpg) | ![圖影混合全畫面幻燈片](https://raw.githubusercontent.com/koeissr/fb-feed-enhancer/main/assets/preview-media-lightbox.jpg) |
+
+<details>
+<summary>點擊展開：雙語 ⚙️ 進階設定控制中心截圖</summary>
+
+![雙語進階設定中心](https://raw.githubusercontent.com/koeissr/fb-feed-enhancer/main/assets/preview-settings-modal.jpg)
+
+</details>
 
 ### 左側精簡分類抽屜工具列（v2.1+）
 
