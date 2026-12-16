@@ -118,12 +118,12 @@ function runStaticAudits(bundleCode) {
   new vm.Script(bundleCode, { filename: "fb-feed-enhancer.user.js" });
   console.log("  [PASS] vm.Script AST 語法編譯通過");
 
-  // 2. 零新增外部網路權限驗證
+  // 2. 零外部網路權限驗證（僅允許嚴格同源 facebook.com 原圖升級，嚴禁外部跨域請求）
   assert.ok(!/@grant\s+GM_xmlhttpRequest/i.test(bundleCode), "嚴禁宣告 GM_xmlhttpRequest");
   assert.ok(!/@grant\s+GM_download/i.test(bundleCode), "嚴禁宣告 GM_download");
-  assert.ok(!/\bfetch\s*\(/.test(bundleCode), "嚴禁外部 fetch 呼叫");
   assert.ok(!/\bXMLHttpRequest\b/.test(bundleCode), "嚴禁外部 XMLHttpRequest");
-  console.log("  [PASS] 零外部網路權限與零外連 API 審計通過");
+  assert.ok(bundleCode.includes("if (u.origin !== window.location.origin) return null;"), "同源 fetch 必須具備嚴格同源白名單守衛");
+  console.log("  [PASS] 零外部網路權限與同源原圖白名單審計通過");
 
   // 3. 淺色系視覺規範、舊暗黑與不安全硬改 muted 零殘留
   assert.ok(!bundleCode.includes("rgba(10,14,24"), "工具列舊暗黑背景殘留");

@@ -7,7 +7,7 @@
 // @name:zh-HK         Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
 // @name:zh-TW         Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
 // @namespace          https://github.com/koeissr/fb-feed-enhancer
-// @version            2.7.3
+// @version            2.8.0
 // @description        One zero-network-permission userscript with 9+ Facebook upgrades: multi-column scroll fix, hover fullscreen image lightbox (zoom & multi-photo switch), block tab auto-refresh, All/Newest comments, full media suite (hover play/seek bar/speed/PiP/Reels no-loop & title hide), deep UI cleaner, guest login-wall bypass, link sanitizer & Ad/Meta AI/keyword filter. Based on Dxzy's Worker's Wisdom DX (MIT).
 // @description:en     One zero-network-permission userscript with 9+ Facebook upgrades: multi-column scroll fix, hover fullscreen image lightbox (zoom & multi-photo switch), block tab auto-refresh, All/Newest comments, full media suite (hover play/seek bar/speed/PiP/Reels no-loop & title hide), deep UI cleaner, guest login-wall bypass, link sanitizer & Ad/Meta AI/keyword filter. Based on Dxzy's Worker's Wisdom DX (MIT).
 // @description:zh-CN  1 个零联网权限脚本整合 9+ 项 FB 核心增强：多栏排版防回滚、贴文图片悬停全屏幻灯片（滚轮缩放／左右切图）、防切标签页自动刷新、默认切换全部/最新评论、完整视频强化（悬停播放／可点进度条／倍速／PiP／Reels 防重播与隐藏标题）、界面深度净化、访客去登录墙、外链净化、广告／Meta AI／关键词黑名单，搭配 4 分类抽屉与双语设置弹窗。改编自 Dxzy 之 Worker's Wisdom DX (MIT)。
@@ -2508,6 +2508,11 @@ function occupiedByControl(target) {
   const LIGHTBOX_DELAY_STEP = 200;
   const LIGHTBOX_DEFAULT_DELAY = 600;
   const LIGHTBOX_EXIT_DELAY = 600;
+  const HIGHRES_MIN_WIDTH = 720;
+  const HIGHRES_CACHE_MAX = 200;
+  const SAME_ORIGIN_PHOTO_PATH_RE = /^\/(?:photo(?:\.php)?|[^/]+\/photos)(?:\/|$)/i;
+  const highResUrlCache = new Map();
+  const highResInflight = new Map();
   const UPPER_LAYER_SELECTOR = '[role="dialog"], [role="menu"], [role="banner"], [role="navigation"], [aria-label*="聊天"], [aria-label*="Messenger"], [aria-label*="通知"], [aria-label*="Notifications"], .ffe-drawer, .ww-rail, #ffe-settings-modal';
   const NATIVE_MEDIA_ROUTE_RE = /^\/(?:photo(?:\.php)?|photos|reel|reels|watch|[^/]+\/videos)(?:\/|$)/i;
   const NATIVE_MEDIA_CONTAINER_SELECTOR = '[data-pagelet*="MediaViewer"], [data-pagelet*="PhotoViewer"], [data-pagelet*="Reel"], [aria-label*="相片檢視器"], [aria-label*="Photo Viewer"]';
@@ -2544,12 +2549,14 @@ function occupiedByControl(target) {
     stillAnchorY: -1,
     lastClosedAt: 0,
     lastClosedKey: "",
+    renderToken: 0,
     activeVideoPortal: null,
     backdrop: null,
     stageEl: null,
     imgEl: null,
     counterEl: null,
     scaleEl: null,
+    hdBadgeEl: null,
     bottomNavEl: null,
     prevBtn: null,
     nextBtn: null,
@@ -2596,10 +2603,198 @@ function occupiedByControl(target) {
 
   function getImageSourceUrl(img) {
     if (!img || img.tagName !== "IMG") return "";
+    const srcset = img.getAttribute("srcset");
+    if (srcset && srcset.includes(",")) {
+      let bestUrl = "";
+      let bestScore = -1;
+      const parts = srcset.split(",");
+      for (let i = 0; i < parts.length; i++) {
+        const seg = parts[i].trim().split(/\s+/);
+        if (!seg[0]) continue;
+        const desc = seg[1] ? seg[1].toLowerCase() : "1x";
+        const num = parseFloat(desc);
+        const score = Number.isFinite(num) ? (desc.endsWith("w") ? num : num * 1000) : 1000;
+        if (score >= bestScore) {
+          bestScore = score;
+          bestUrl = seg[0];
+        }
+      }
+      if (bestUrl) return bestUrl;
+    }
     const cur = typeof img.currentSrc === "string" ? img.currentSrc.trim() : "";
     if (cur) return cur;
     const raw = img.getAttribute("src");
     return typeof raw === "string" ? raw.trim() : "";
+  }
+
+  function decodeHtmlAndJsonUrl(raw) {
+    if (!raw || typeof raw !== "string") return "";
+    return raw
+      .replace(/\\\//g, "/")
+      .replace(/\\u0026/gi, "&")
+      .replace(/&amp;/gi, "&")
+      .trim();
+  }
+
+  function extractHighResImageFromHtml(html) {
+    if (!html || typeof html !== "string") return "";
+    let bestUrl = "";
+    let bestArea = 0;
+    // 1. 優先解析 FB JSON 內嵌之高解析原圖節點（取解析度面積最大者）
+    const jsonRe = /"image"\s*:\s*\{\s*"uri"\s*:\s*"(https:(?:\\\/|\/){2}scontent[^"]+)"\s*,\s*"height"\s*:\s*(\d+)\s*,\s*"width"\s*:\s*(\d+)/g;
+    let m;
+    while ((m = jsonRe.exec(html)) !== null) {
+      const h = parseInt(m[2], 10) || 0;
+      const w = parseInt(m[3], 10) || 0;
+      const area = w * h;
+      if (w >= 400 && area > bestArea) {
+        bestArea = area;
+        bestUrl = decodeHtmlAndJsonUrl(m[1]);
+      }
+    }
+    if (bestUrl) return bestUrl;
+    const jsonReRev = /"width"\s*:\s*(\d+)\s*,\s*"height"\s*:\s*(\d+)\s*,\s*"uri"\s*:\s*"(https:(?:\\\/|\/){2}scontent[^"]+)"/g;
+    while ((m = jsonReRev.exec(html)) !== null) {
+      const w = parseInt(m[1], 10) || 0;
+      const h = parseInt(m[2], 10) || 0;
+      const area = w * h;
+      if (w >= 400 && area > bestArea) {
+        bestArea = area;
+        bestUrl = decodeHtmlAndJsonUrl(m[3]);
+      }
+    }
+    if (bestUrl) return bestUrl;
+    // 2. 備援：og:image
+    const ogMatch = /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i.exec(html) ||
+      /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i.exec(html);
+    if (ogMatch && ogMatch[1]) {
+      return decodeHtmlAndJsonUrl(ogMatch[1]);
+    }
+    return "";
+  }
+
+  function resolveSameOriginPhotoUrl(rawLink) {
+    if (!rawLink || typeof rawLink !== "string") return null;
+    let u;
+    try {
+      u = new URL(rawLink, window.location.origin);
+    } catch {
+      return null;
+    }
+    if (u.origin !== window.location.origin) return null;
+    if (!SAME_ORIGIN_PHOTO_PATH_RE.test(u.pathname)) return null;
+    const fbid = u.searchParams.get("fbid");
+    const cacheKey = fbid ? `fbid:${fbid}` : u.pathname + u.search;
+    return { url: u.toString(), cacheKey };
+  }
+
+  function fetchSameOriginHighResUrl(rawLink) {
+    const info = resolveSameOriginPhotoUrl(rawLink);
+    if (!info) return Promise.resolve("");
+    if (highResUrlCache.has(info.cacheKey)) {
+      return Promise.resolve(highResUrlCache.get(info.cacheKey));
+    }
+    if (highResInflight.has(info.cacheKey)) {
+      return highResInflight.get(info.cacheKey);
+    }
+    if (typeof window.fetch !== "function") return Promise.resolve("");
+
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch {} }, 8000) : 0;
+    const task = window
+      .fetch(info.url, {
+        method: "GET",
+        credentials: "include",
+        redirect: "follow",
+        signal: ctrl ? ctrl.signal : undefined,
+      })
+      .then((resp) => (resp && resp.ok ? resp.text() : ""))
+      .then((html) => {
+        const url = extractHighResImageFromHtml(html);
+        highResUrlCache.set(info.cacheKey, url);
+        if (highResUrlCache.size > HIGHRES_CACHE_MAX) {
+          const firstKey = highResUrlCache.keys().next().value;
+          if (firstKey !== undefined) highResUrlCache.delete(firstKey);
+        }
+        return url;
+      })
+      .catch(() => "")
+      .finally(() => {
+        if (timer) clearTimeout(timer);
+        highResInflight.delete(info.cacheKey);
+      });
+    highResInflight.set(info.cacheKey, task);
+    return task;
+  }
+
+  function setLightboxHdBadge(mode) {
+    const badge = lightboxState.hdBadgeEl;
+    if (!badge) return;
+    if (mode === "loading") {
+      badge.textContent = "HD…";
+      badge.style.display = "inline-flex";
+      badge.style.background = "#EDF2F7";
+      badge.style.color = "#6B8E9F";
+    } else if (mode === "ready") {
+      badge.textContent = "HD";
+      badge.style.display = "inline-flex";
+      badge.style.background = "#7D9D8B";
+      badge.style.color = "#FFFFFF";
+    } else {
+      badge.style.display = "none";
+    }
+  }
+
+  function maybeUpgradeSlideToHighRes(item, token) {
+    if (!item || item.type !== "image" || !item.link) {
+      setLightboxHdBadge("none");
+      return;
+    }
+    if (item.highResDone) {
+      setLightboxHdBadge(item.upgraded ? "ready" : "none");
+      return;
+    }
+    const curW = (lightboxState.imgEl && lightboxState.imgEl.naturalWidth > 0) ? lightboxState.imgEl.naturalWidth : item.natW;
+    if (curW >= HIGHRES_MIN_WIDTH) {
+      item.highResDone = true;
+      setLightboxHdBadge("none");
+      return;
+    }
+    if (!resolveSameOriginPhotoUrl(item.link)) {
+      setLightboxHdBadge("none");
+      return;
+    }
+    setLightboxHdBadge("loading");
+    fetchSameOriginHighResUrl(item.link).then((hdUrl) => {
+      if (!hdUrl || hdUrl === item.src) {
+        item.highResDone = true;
+        if (lightboxState.open && lightboxState.renderToken === token) setLightboxHdBadge("none");
+        return;
+      }
+      const pre = new Image();
+      pre.onload = () => {
+        item.highResDone = true;
+        if (pre.naturalWidth > curW) {
+          item.src = hdUrl;
+          item.natW = pre.naturalWidth;
+          item.natH = pre.naturalHeight;
+          item.upgraded = true;
+          if (lightboxState.open && lightboxState.renderToken === token && lightboxState.imgEl) {
+            lightboxState.imgEl.src = hdUrl;
+            applyLightboxNaturalSizing(item);
+            applyLightboxTransform();
+            setLightboxHdBadge("ready");
+          }
+        } else if (lightboxState.open && lightboxState.renderToken === token) {
+          setLightboxHdBadge("none");
+        }
+      };
+      pre.onerror = () => {
+        item.highResDone = true;
+        if (lightboxState.open && lightboxState.renderToken === token) setLightboxHdBadge("none");
+      };
+      pre.src = hdUrl;
+    });
   }
 
   function isOpaqueBackgroundColor(bg) {
@@ -2641,14 +2836,13 @@ function occupiedByControl(target) {
     if (!src || src.startsWith("data:image/svg")) return false;
     if (img.closest(".ww-rail, .ffe-drawer, #ffe-settings-modal, #ffe-image-lightbox, #ffe-img-zoom-btn")) return false;
     if (img.closest('[data-ffe-filtered="1"], [aria-hidden="true"], [inert]')) return false;
-    if (img.closest("[data-commentid]")) return false;
     if (img.closest('[data-ad-rendering-role="profile_name"], h2, h3')) return false;
     if (img.closest("video")) return false;
     const st = window.getComputedStyle(img);
     if (st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity) === 0) return false;
     const r = img.getBoundingClientRect();
     if (r.width < 120 || r.height < 90) return false;
-    if (img.complete && img.naturalWidth > 0 && (img.naturalWidth < 160 || img.naturalHeight < 120)) return false;
+    if (img.complete && img.naturalWidth > 0 && (img.naturalWidth < 140 || img.naturalHeight < 100)) return false;
     return true;
   }
 
@@ -2852,9 +3046,11 @@ function occupiedByControl(target) {
 
     const isVideo = item.type === "video" && item.videoEl;
     const img = lightboxState.imgEl;
+    const token = ++lightboxState.renderToken;
     if (isVideo) {
       img.style.display = "none";
       img.removeAttribute("src");
+      setLightboxHdBadge("none");
       mountPortalVideo(item.videoEl);
     } else {
       img.style.display = "block";
@@ -2862,6 +3058,7 @@ function occupiedByControl(target) {
       img.alt = item.alt;
       applyLightboxNaturalSizing(item);
       applyLightboxTransform();
+      maybeUpgradeSlideToHighRes(item, token);
     }
 
     const total = lightboxState.items.length;
@@ -3029,6 +3226,17 @@ function occupiedByControl(target) {
       textAlign: "center",
       fontFamily: "ui-monospace, monospace",
     });
+    const hdBadgeEl = document.createElement("span");
+    hdBadgeEl.id = "ffe-lightbox-hd-badge";
+    Object.assign(hdBadgeEl.style, {
+      fontSize: "11px",
+      fontWeight: "700",
+      padding: "2px 6px",
+      borderRadius: "4px",
+      display: "none",
+      alignItems: "center",
+      fontFamily: "ui-monospace, monospace",
+    });
 
     const rotateBtn = createLightboxButton("⟲", isZh ? "旋轉 90° (R)" : "Rotate 90° (R)", () => {
       lightboxState.rotation = (lightboxState.rotation + 90) % 360;
@@ -3079,6 +3287,7 @@ function occupiedByControl(target) {
 
     toolbar.appendChild(counterEl);
     toolbar.appendChild(scaleEl);
+    toolbar.appendChild(hdBadgeEl);
     toolbar.appendChild(rotateBtn);
     toolbar.appendChild(resetBtn);
     toolbar.appendChild(pipBtn);
@@ -3285,6 +3494,7 @@ function occupiedByControl(target) {
     lightboxState.imgEl = imgEl;
     lightboxState.counterEl = counterEl;
     lightboxState.scaleEl = scaleEl;
+    lightboxState.hdBadgeEl = hdBadgeEl;
     lightboxState.bottomNavEl = bottomNavEl;
     lightboxState.prevBtn = prevBtn;
     lightboxState.nextBtn = nextBtn;
@@ -3544,6 +3754,7 @@ function occupiedByControl(target) {
     lightboxState.imgEl = null;
     lightboxState.counterEl = null;
     lightboxState.scaleEl = null;
+    lightboxState.hdBadgeEl = null;
     lightboxState.bottomNavEl = null;
     lightboxState.prevBtn = null;
     lightboxState.nextBtn = null;
@@ -4643,7 +4854,7 @@ function handleCommentSortHotkey(e) {
       return {
         ariaLabel: "Facebook 全能淨化與多欄增強器 進階設定",
         title: "⚙️ Facebook 全能淨化與多欄增強器 — 進階設定",
-        subtitle: "v2.7.3 控制中心｜所有設定即時生效並自動儲存",
+        subtitle: "v2.8.0 控制中心｜所有設定即時生效並自動儲存",
         closeTitle: "關閉設定視窗",
         lightboxModeLabel: "圖片／影片幻燈片觸發方式",
         lightboxModeDesc: "自游標完全靜止起算觸發（可於影片媒體抽屜微調 400~1200ms）；圖外靜止 600ms 或點擊圖外／ESC 自動退出",
@@ -4703,7 +4914,7 @@ function handleCommentSortHotkey(e) {
     return {
       ariaLabel: "FB Feed Enhancer Advanced Settings",
       title: "⚙️ Facebook All-in-One Cleaner & Enhancer — Settings",
-      subtitle: "v2.7.3 Control Center | Changes apply immediately and auto-save",
+      subtitle: "v2.8.0 Control Center | Changes apply immediately and auto-save",
       closeTitle: "Close settings",
       lightboxModeLabel: "Media Lightbox Trigger Mode",
       lightboxModeDesc: "Triggers after pointer rests still (400-1200ms adjustable in Media drawer); auto-exits after 600ms outside media or click/ESC",
