@@ -10,10 +10,10 @@
       return {
         ariaLabel: "Facebook 全能淨化與多欄增強器 進階設定",
         title: "⚙️ Facebook 全能淨化與多欄增強器 — 進階設定",
-        subtitle: "v2.8.1 控制中心｜所有設定即時生效並自動儲存",
+        subtitle: "v2.9.0 控制中心｜所有設定即時生效並自動儲存",
         closeTitle: "關閉設定視窗",
         lightboxModeLabel: "圖片／影片幻燈片觸發方式",
-        lightboxModeDesc: "自游標完全靜止起算觸發（可於影片媒體抽屜微調 400~1200ms）；圖外靜止 600ms 或點擊圖外／ESC 自動退出",
+        lightboxModeDesc: "自游標完全靜止起算觸發（可於影片媒體抽屜微調 400~1200ms）；點擊圖外或按 ESC 關閉",
         optHover: "游標靜止自動展開（預設 600ms，抽屜可調）",
         optShift: "按住 Shift + 懸停展開",
         optButton: "僅點擊右上角 🔍 按鈕",
@@ -38,7 +38,8 @@
               { key: "hoverPlayVideo", label: "動態牆影片懸浮播放（僅限影片畫面區塊）", desc: "Feed 動態牆影片與內嵌 Reels/Watch 預設不自動播放，滑鼠移入影片畫面時有聲播放、移開暫停" },
               { key: "videoHotkeys", label: "影片進度與倍速快捷鍵", desc: "播放影片時按 ←/→ 快退/快進 5 秒、[/] 即時調整倍速（自動避開輸入框）" },
               { key: "videoSeekBar", label: "影片／Reels 底部可點擊進度條", desc: "於播放或懸浮中的影片底部顯示可點擊／拖曳進度條與時間預覽（點擊不觸發暫停）" },
-              { key: "imageLightbox", label: "貼文圖片／影片懸浮全畫面幻燈片", desc: "游標靜止自動展開無裁切全畫面預覽（支援圖影混合切換、中央下方切換鈕、滾輪縮放、頂部子母畫面 PiP 與自動退場）" },
+              { key: "imageLightbox", label: "貼文圖片／影片懸浮全畫面幻燈片", desc: "游標靜止自動展開無裁切全畫面預覽（支援圖影混合、快進退漸進加速、連播自動退場、原圖靜默預載與頂部 PiP）" },
+              { key: "lightboxAutoExit", label: "幻燈片圖外靜止 600ms 自動退出（預設關閉）", desc: "開啟後游標停留在媒體外空白處靜止 600ms 會自動退出（附 1200ms 展開防閃退保護）；關閉時僅點擊圖外或按 ESC 退出" },
               { key: "reelPauseOnEnd", label: "所有影片播完自動暫停（取消循環）", desc: "動態牆影片、Reels 與 Watch 播放至結尾時自動暫停，避免重複循環洗腦" },
               { key: "reelsTitleHide", label: "Reels 播放時自動隱藏標題遮罩", desc: "播放 Reels 時淡出標題文字，暫停或移入滑鼠時恢復" },
               { key: "cleanRightRail", label: "隱藏右側欄（贊助／聯絡人／群聊）", desc: "移除右側欄區塊，釋放橫向瀏覽空間" },
@@ -70,10 +71,10 @@
     return {
       ariaLabel: "FB Feed Enhancer Advanced Settings",
       title: "⚙️ Facebook All-in-One Cleaner & Enhancer — Settings",
-      subtitle: "v2.8.1 Control Center | Changes apply immediately and auto-save",
+      subtitle: "v2.9.0 Control Center | Changes apply immediately and auto-save",
       closeTitle: "Close settings",
       lightboxModeLabel: "Media Lightbox Trigger Mode",
-      lightboxModeDesc: "Triggers after pointer rests still (400-1200ms adjustable in Media drawer); auto-exits after 600ms outside media or click/ESC",
+      lightboxModeDesc: "Triggers after pointer rests still (400-1200ms adjustable in Media drawer); click outside or press ESC to close",
       optHover: "Still-hover auto-open (Default 600ms)",
       optShift: "Hold Shift + Hover",
       optButton: "Click top-right 🔍 button only",
@@ -98,7 +99,8 @@
             { key: "hoverPlayVideo", label: "Feed video hover-to-play (video frame only)", desc: "Prevents Feed & embedded Reels/Watch autoplay; plays with sound on video frame hover and pauses on leave" },
             { key: "videoHotkeys", label: "Video seek & speed hotkeys", desc: "Press ←/→ to seek 5s, [/] to adjust speed (ignores text inputs)" },
             { key: "videoSeekBar", label: "Clickable bottom seek bar for Videos & Reels", desc: "Shows a clickable & draggable progress bar with time preview at the bottom of playing/hovered videos" },
-            { key: "imageLightbox", label: "Post image & video hover fullscreen lightbox", desc: "Still-hover uncropped fullscreen preview for images & videos with wheel zoom, bottom switcher, top PiP & auto-exit" },
+            { key: "imageLightbox", label: "Post image & video hover fullscreen lightbox", desc: "Still-hover uncropped preview for images & videos with full toolbar, auto-advance, HD preload & top PiP" },
+            { key: "lightboxAutoExit", label: "Auto-exit lightbox after 600ms hover outside media (Default Off)", desc: "When enabled, resting pointer on blank backdrop exits after 600ms (with 1200ms open grace period); off requires click or ESC" },
             { key: "reelPauseOnEnd", label: "Pause all videos at end instead of looping", desc: "Automatically pauses Feed videos, Reels & Watch when reaching the end" },
             { key: "reelsTitleHide", label: "Auto-hide Reels title overlay during playback", desc: "Fades out Reels caption text while playing; restores on pause or hover" },
             { key: "cleanRightRail", label: "Hide Right Rail (Sponsored / Contacts / Chats)", desc: "Removes the right sidebar to maximize feed width" },
@@ -177,6 +179,7 @@
       videoHotkeys: true,
       videoSeekBar: true,
       imageLightbox: true,
+      lightboxAutoExit: false,
       reelPauseOnEnd: false,
       reelsTitleHide: true,
       cleanRightRail: false,
@@ -199,6 +202,10 @@
     GM_setValue("imageLightboxMode", "hover");
     state.settings.imageLightboxDelay = 600;
     GM_setValue("imageLightboxDelay", 600);
+    state.settings.lightboxVideoLoop = false;
+    GM_setValue("lightboxVideoLoop", false);
+    state.settings.lightboxPhotoAutoSec = 0;
+    GM_setValue("lightboxPhotoAutoSec", 0);
     state.settings.keywordBlacklist = "";
     GM_setValue("keywordBlacklist", "");
 

@@ -154,6 +154,7 @@
 
   function applyReelLoopPolicyTo(v) {
     if (!v || v.tagName !== "VIDEO" || !v.isConnected) return;
+    if (v.getAttribute("data-ffe-lightbox-video") === "1") return;
     if (typeof isBlockedOrHiddenVideo === "function" && isBlockedOrHiddenVideo(v)) return;
     // 防循環設定統一對齊工作列開關，全面適用動態牆所有影片、Reels 與 Watch
     if (state.buttons.reelPauseOnEnd) {
@@ -166,7 +167,7 @@
   function handleVideoEndedForPause(e) {
     if (!state.buttons.reelPauseOnEnd) return;
     const v = e.target;
-    if (!v || v.tagName !== "VIDEO") return;
+    if (!v || v.tagName !== "VIDEO" || v.getAttribute("data-ffe-lightbox-video") === "1") return;
     if (v.loop) v.loop = false;
     if (typeof endedPausedVideos !== "undefined") endedPausedVideos.add(v);
     if (!v.paused) {
@@ -185,7 +186,7 @@
   function handleReelTimeUpdateForPause(e) {
     if (!state.buttons.reelPauseOnEnd) return;
     const v = e.target;
-    if (!v || v.tagName !== "VIDEO") return;
+    if (!v || v.tagName !== "VIDEO" || v.getAttribute("data-ffe-lightbox-video") === "1") return;
     if (typeof isBlockedOrHiddenVideo === "function" && isBlockedOrHiddenVideo(v)) return;
     if (v.loop) v.loop = false;
     const srcKey = getVideoSrcKey(v);
@@ -209,7 +210,7 @@
   function handleReelEndedForPause(e) {
     if (!state.buttons.reelPauseOnEnd) return;
     const v = e.target;
-    if (!v || v.tagName !== "VIDEO" || !isReelContext(v)) return;
+    if (!v || v.tagName !== "VIDEO" || v.getAttribute("data-ffe-lightbox-video") === "1" || !isReelContext(v)) return;
     if (v.loop) v.loop = false;
     reelPausedAtEnd.set(v, getVideoSrcKey(v));
     try {

@@ -7,7 +7,7 @@
 // @name:zh-HK         Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
 // @name:zh-TW         Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
 // @namespace          https://github.com/koeissr/fb-feed-enhancer
-// @version            2.8.1
+// @version            2.9.0
 // @description        One zero-network-permission userscript with 9+ Facebook upgrades: multi-column scroll fix, hover fullscreen image lightbox (zoom & multi-photo switch), block tab auto-refresh, All/Newest comments, full media suite (hover play/seek bar/speed/PiP/Reels no-loop & title hide), deep UI cleaner, guest login-wall bypass, link sanitizer & Ad/Meta AI/keyword filter. Based on Dxzy's Worker's Wisdom DX (MIT).
 // @description:en     One zero-network-permission userscript with 9+ Facebook upgrades: multi-column scroll fix, hover fullscreen image lightbox (zoom & multi-photo switch), block tab auto-refresh, All/Newest comments, full media suite (hover play/seek bar/speed/PiP/Reels no-loop & title hide), deep UI cleaner, guest login-wall bypass, link sanitizer & Ad/Meta AI/keyword filter. Based on Dxzy's Worker's Wisdom DX (MIT).
 // @description:zh-CN  1 个零联网权限脚本整合 9+ 项 FB 核心增强：多栏排版防回滚、贴文图片悬停全屏幻灯片（滚轮缩放／左右切图）、防切标签页自动刷新、默认切换全部/最新评论、完整视频强化（悬停播放／可点进度条／倍速／PiP／Reels 防重播与隐藏标题）、界面深度净化、访客去登录墙、外链净化、广告／Meta AI／关键词黑名单，搭配 4 分类抽屉与双语设置弹窗。改编自 Dxzy 之 Worker's Wisdom DX (MIT)。
@@ -177,6 +177,7 @@ const HAS_SCROLL_END = "onscrollend" in window;
       videoHotkeys: GM_getValue("videoHotkeysEnabled", true),
       videoSeekBar: GM_getValue("videoSeekBarEnabled", true),
       imageLightbox: GM_getValue("imageLightboxEnabled", true),
+      lightboxAutoExit: GM_getValue("lightboxAutoExitEnabled", false),
       reelPauseOnEnd: GM_getValue("reelPauseOnEndEnabled", false),
       columns: GM_getValue("columnsEnabled", false),
       height: GM_getValue("heightEnabled", false),
@@ -203,6 +204,8 @@ const HAS_SCROLL_END = "onscrollend" in window;
       commentSortMode: GM_getValue("commentSortMode", "all"),
       imageLightboxMode: GM_getValue("imageLightboxMode", "hover"),
       imageLightboxDelay: GM_getValue("imageLightboxDelay", 600),
+      lightboxVideoLoop: GM_getValue("lightboxVideoLoop", false),
+      lightboxPhotoAutoSec: GM_getValue("lightboxPhotoAutoSec", 0),
       keywordBlacklist: GM_getValue("keywordBlacklist", ""),
     },
     initialized: false,
@@ -1985,6 +1988,7 @@ function occupiedByControl(target) {
 
   function applyReelLoopPolicyTo(v) {
     if (!v || v.tagName !== "VIDEO" || !v.isConnected) return;
+    if (v.getAttribute("data-ffe-lightbox-video") === "1") return;
     if (typeof isBlockedOrHiddenVideo === "function" && isBlockedOrHiddenVideo(v)) return;
     // 防循環設定統一對齊工作列開關，全面適用動態牆所有影片、Reels 與 Watch
     if (state.buttons.reelPauseOnEnd) {
@@ -1997,7 +2001,7 @@ function occupiedByControl(target) {
   function handleVideoEndedForPause(e) {
     if (!state.buttons.reelPauseOnEnd) return;
     const v = e.target;
-    if (!v || v.tagName !== "VIDEO") return;
+    if (!v || v.tagName !== "VIDEO" || v.getAttribute("data-ffe-lightbox-video") === "1") return;
     if (v.loop) v.loop = false;
     if (typeof endedPausedVideos !== "undefined") endedPausedVideos.add(v);
     if (!v.paused) {
@@ -2016,7 +2020,7 @@ function occupiedByControl(target) {
   function handleReelTimeUpdateForPause(e) {
     if (!state.buttons.reelPauseOnEnd) return;
     const v = e.target;
-    if (!v || v.tagName !== "VIDEO") return;
+    if (!v || v.tagName !== "VIDEO" || v.getAttribute("data-ffe-lightbox-video") === "1") return;
     if (typeof isBlockedOrHiddenVideo === "function" && isBlockedOrHiddenVideo(v)) return;
     if (v.loop) v.loop = false;
     const srcKey = getVideoSrcKey(v);
@@ -2040,7 +2044,7 @@ function occupiedByControl(target) {
   function handleReelEndedForPause(e) {
     if (!state.buttons.reelPauseOnEnd) return;
     const v = e.target;
-    if (!v || v.tagName !== "VIDEO" || !isReelContext(v)) return;
+    if (!v || v.tagName !== "VIDEO" || v.getAttribute("data-ffe-lightbox-video") === "1" || !isReelContext(v)) return;
     if (v.loop) v.loop = false;
     reelPausedAtEnd.set(v, getVideoSrcKey(v));
     try {
@@ -2549,7 +2553,14 @@ function occupiedByControl(target) {
     stillAnchorY: -1,
     lastClosedAt: 0,
     lastClosedKey: "",
+    openedAt: 0,
     renderToken: 0,
+    seekHoldTimer: 0,
+    seekHoldStart: 0,
+    seekAccumSec: 0,
+    seekBadgeTimer: 0,
+    photoAutoTimer: 0,
+    preloadTimer: 0,
     activeVideoPortal: null,
     backdrop: null,
     stageEl: null,
@@ -2557,6 +2568,12 @@ function occupiedByControl(target) {
     counterEl: null,
     scaleEl: null,
     hdBadgeEl: null,
+    seekBadgeEl: null,
+    vidControlsEl: null,
+    vidVolLabelEl: null,
+    vidSpeedLabelEl: null,
+    vidLoopBtn: null,
+    photoAutoBtn: null,
     bottomNavEl: null,
     prevBtn: null,
     nextBtn: null,
@@ -2592,6 +2609,171 @@ function occupiedByControl(target) {
       clearTimeout(lightboxState.exitTimer);
       lightboxState.exitTimer = 0;
     }
+  }
+
+  function stopSeekHold() {
+    if (lightboxState.seekHoldTimer) {
+      clearTimeout(lightboxState.seekHoldTimer);
+      lightboxState.seekHoldTimer = 0;
+    }
+    lightboxState.seekHoldStart = 0;
+    lightboxState.seekAccumSec = 0;
+  }
+
+  function clearPhotoAutoTimer() {
+    if (lightboxState.photoAutoTimer) {
+      clearTimeout(lightboxState.photoAutoTimer);
+      lightboxState.photoAutoTimer = 0;
+    }
+  }
+
+  function clearPreloadTimer() {
+    if (lightboxState.preloadTimer) {
+      clearTimeout(lightboxState.preloadTimer);
+      lightboxState.preloadTimer = 0;
+    }
+  }
+
+  function showSeekAccumBadge(totalSec) {
+    const el = lightboxState.seekBadgeEl;
+    if (!el) return;
+    if (lightboxState.seekBadgeTimer) {
+      clearTimeout(lightboxState.seekBadgeTimer);
+      lightboxState.seekBadgeTimer = 0;
+    }
+    el.textContent = totalSec >= 0 ? `+${totalSec}s` : `${totalSec}s`;
+    el.style.display = "inline-flex";
+    lightboxState.seekBadgeTimer = setTimeout(() => {
+      lightboxState.seekBadgeTimer = 0;
+      if (lightboxState.seekBadgeEl) lightboxState.seekBadgeEl.style.display = "none";
+    }, 750);
+  }
+
+  function seekActiveLightboxVideo(deltaSec) {
+    const cur = lightboxState.items[lightboxState.index];
+    const v = cur && cur.type === "video" ? cur.videoEl : null;
+    if (!v || !v.isConnected) return false;
+    const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : Infinity;
+    const next = Math.max(0, Math.min(dur, (v.currentTime || 0) + deltaSec));
+    try {
+      v.currentTime = next;
+    } catch {}
+    lightboxState.seekAccumSec += deltaSec;
+    showSeekAccumBadge(lightboxState.seekAccumSec);
+    return true;
+  }
+
+  function startSeekHold(deltaSec) {
+    stopSeekHold();
+    if (!seekActiveLightboxVideo(deltaSec)) return;
+    lightboxState.seekHoldStart = performance.now();
+    // 三段漸進加速：0.35s~1.2s 每 300ms、1.2s~2.4s 每 220ms、>2.4s 上限每 165ms（6次/秒）
+    const tick = () => {
+      lightboxState.seekHoldTimer = 0;
+      if (!lightboxState.open || !lightboxState.seekHoldStart) return;
+      if (!seekActiveLightboxVideo(deltaSec)) {
+        stopSeekHold();
+        return;
+      }
+      const elapsed = performance.now() - lightboxState.seekHoldStart;
+      const nextInterval = elapsed < 1200 ? 300 : elapsed < 2400 ? 220 : 165;
+      lightboxState.seekHoldTimer = setTimeout(tick, nextInterval);
+    };
+    lightboxState.seekHoldTimer = setTimeout(tick, 350);
+  }
+
+  function syncLightboxMediaLabels() {
+    const isZh = typeof isZhLocale === "function" ? isZhLocale() : true;
+    if (lightboxState.vidVolLabelEl) {
+      lightboxState.vidVolLabelEl.textContent = `${Math.round(state.settings.volume * 100)}%`;
+    }
+    if (lightboxState.vidSpeedLabelEl) {
+      const rateStr = Number(state.settings.playbackRate).toFixed(2).replace(/\.00$/, ".0").replace(/(\.\d)0$/, "$1");
+      lightboxState.vidSpeedLabelEl.textContent = `${rateStr}x`;
+    }
+    if (lightboxState.vidLoopBtn) {
+      const loopOn = !!state.settings.lightboxVideoLoop;
+      lightboxState.vidLoopBtn.textContent = loopOn ? (isZh ? "🔁 循環" : "🔁 Loop") : (isZh ? "⏭️ 連播" : "⏭️ Next");
+      lightboxState.vidLoopBtn.style.background = loopOn ? "#7D9D8B" : "#F7F8FA";
+      lightboxState.vidLoopBtn.style.color = loopOn ? "#FFFFFF" : "#2D3748";
+      lightboxState.vidLoopBtn.style.borderColor = loopOn ? "#7D9D8B" : "#CBD5E0";
+    }
+    if (lightboxState.photoAutoBtn) {
+      const sec = Number(state.settings.lightboxPhotoAutoSec) || 0;
+      const label = sec === 2 ? (isZh ? "⏱️ 2秒" : "⏱️ 2s") : sec === 5 ? (isZh ? "⏱️ 5秒" : "⏱️ 5s") : (isZh ? "⏸️ 手動" : "⏸️ Manual");
+      lightboxState.photoAutoBtn.textContent = label;
+      lightboxState.photoAutoBtn.style.background = sec > 0 ? "#6B8E9F" : "#F7F8FA";
+      lightboxState.photoAutoBtn.style.color = sec > 0 ? "#FFFFFF" : "#2D3748";
+      lightboxState.photoAutoBtn.style.borderColor = sec > 0 ? "#6B8E9F" : "#CBD5E0";
+    }
+  }
+
+  function advanceOrCloseFromAutoplay() {
+    if (!lightboxState.open) return;
+    if (lightboxState.index + 1 < lightboxState.items.length) {
+      lightboxState.index += 1;
+      renderLightboxSlide();
+    } else {
+      closeImageLightbox(false);
+    }
+  }
+
+  function schedulePhotoAutoAdvance() {
+    clearPhotoAutoTimer();
+    if (!lightboxState.open) return;
+    const cur = lightboxState.items[lightboxState.index];
+    if (!cur || cur.type !== "image") return;
+    const sec = Number(state.settings.lightboxPhotoAutoSec) || 0;
+    if (sec <= 0) return;
+    if (lightboxState.scale > 1.05 || lightboxState.dragging) return;
+    lightboxState.photoAutoTimer = setTimeout(() => {
+      lightboxState.photoAutoTimer = 0;
+      if (!lightboxState.open || lightboxState.scale > 1.05 || lightboxState.dragging) return;
+      advanceOrCloseFromAutoplay();
+    }, sec * 1000);
+  }
+
+  function preloadUpcomingHighRes() {
+    clearPreloadTimer();
+    if (!lightboxState.open || lightboxState.items.length <= 1) return;
+    lightboxState.preloadTimer = setTimeout(() => {
+      lightboxState.preloadTimer = 0;
+      if (!lightboxState.open) return;
+      const targets = [lightboxState.index + 1, lightboxState.index + 2];
+      for (let i = 0; i < targets.length; i++) {
+        const idx = targets[i];
+        if (idx >= lightboxState.items.length) continue;
+        const item = lightboxState.items[idx];
+        if (!item || item.type !== "image" || item.highResDone || item.preloading || !item.link) continue;
+        if (item.natW >= HIGHRES_MIN_WIDTH) {
+          item.highResDone = true;
+          continue;
+        }
+        if (!resolveSameOriginPhotoUrl(item.link)) continue;
+        item.preloading = true;
+        fetchSameOriginHighResUrl(item.link).then((hdUrl) => {
+          item.preloading = false;
+          if (!hdUrl || hdUrl === item.src) {
+            item.highResDone = true;
+            return;
+          }
+          const pre = new Image();
+          pre.onload = () => {
+            item.highResDone = true;
+            if (pre.naturalWidth > item.natW) {
+              item.src = hdUrl;
+              item.natW = pre.naturalWidth;
+              item.natH = pre.naturalHeight;
+              item.upgraded = true;
+            }
+          };
+          pre.onerror = () => {
+            item.highResDone = true;
+          };
+          pre.src = hdUrl;
+        });
+      }
+    }, 250);
   }
 
   function hideZoomTriggerButton() {
@@ -2954,8 +3136,10 @@ function occupiedByControl(target) {
     const portal = lightboxState.activeVideoPortal;
     if (!portal) return;
     lightboxState.activeVideoPortal = null;
-    const { video, placeholder, origStyle, origControls } = portal;
+    const { video, placeholder, origStyle, origControls, origLoop, onEnded } = portal;
     try {
+      if (video && onEnded) video.removeEventListener("ended", onEnded);
+      if (video) video.removeAttribute("data-ffe-lightbox-video");
       if (shouldPause && video && !video.paused && document.pictureInPictureElement !== video) {
         video.pause();
       }
@@ -2965,6 +3149,7 @@ function occupiedByControl(target) {
       if (video) {
         video.style.cssText = origStyle;
         video.controls = origControls;
+        video.loop = origLoop;
         if (placeholder && placeholder.parentNode) {
           placeholder.parentNode.insertBefore(video, placeholder);
         }
@@ -2992,9 +3177,26 @@ function occupiedByControl(target) {
 
     const origStyle = video.style.cssText;
     const origControls = !!video.controls;
+    const origLoop = !!video.loop;
     parent.insertBefore(placeholder, video);
 
-    lightboxState.activeVideoPortal = { video, placeholder, origStyle, origControls };
+    const onEnded = () => {
+      if (!lightboxState.open) return;
+      if (state.settings.lightboxVideoLoop) {
+        try {
+          video.currentTime = 0;
+          const p = video.play();
+          if (p && typeof p.catch === "function") p.catch(() => {});
+        } catch {}
+        return;
+      }
+      advanceOrCloseFromAutoplay();
+    };
+    video.setAttribute("data-ffe-lightbox-video", "1");
+    video.loop = !!state.settings.lightboxVideoLoop;
+    video.addEventListener("ended", onEnded);
+
+    lightboxState.activeVideoPortal = { video, placeholder, origStyle, origControls, origLoop, onEnded };
     Object.assign(video.style, {
       position: "static",
       maxWidth: "94vw",
@@ -3013,7 +3215,6 @@ function occupiedByControl(target) {
     if (typeof manualPlayingVideos !== "undefined") manualPlayingVideos.add(video);
     if (typeof applyVolumeTo === "function" && state.buttons.volume) applyVolumeTo(video);
     if (typeof applySpeedTo === "function" && state.buttons.speed) applySpeedTo(video);
-    if (typeof applyReelLoopPolicyTo === "function") applyReelLoopPolicyTo(video);
     if (typeof unmuteVideoViaNativeButton === "function" && state.buttons.volume) {
       unmuteVideoViaNativeButton(video);
     }
@@ -3047,6 +3248,8 @@ function occupiedByControl(target) {
   function renderLightboxSlide() {
     const item = lightboxState.items[lightboxState.index];
     if (!item || !lightboxState.imgEl) return;
+    stopSeekHold();
+    clearPhotoAutoTimer();
     restorePortalVideo(true);
     clearLightboxExitTimer();
     lightboxState.scale = 1;
@@ -3069,6 +3272,7 @@ function occupiedByControl(target) {
       applyLightboxNaturalSizing(item);
       applyLightboxTransform();
       maybeUpgradeSlideToHighRes(item, token);
+      schedulePhotoAutoAdvance();
     }
 
     const total = lightboxState.items.length;
@@ -3080,10 +3284,14 @@ function occupiedByControl(target) {
     if (lightboxState.scaleEl) lightboxState.scaleEl.style.display = isVideo ? "none" : "inline-block";
     if (lightboxState.rotateBtn) lightboxState.rotateBtn.style.display = isVideo ? "none" : "inline-flex";
     if (lightboxState.resetBtn) lightboxState.resetBtn.style.display = isVideo ? "none" : "inline-flex";
+    if (lightboxState.photoAutoBtn) lightboxState.photoAutoBtn.style.display = isVideo ? "none" : "inline-flex";
+    if (lightboxState.vidControlsEl) lightboxState.vidControlsEl.style.display = isVideo ? "inline-flex" : "none";
     if (lightboxState.pipBtn) lightboxState.pipBtn.style.display = isVideo ? "inline-flex" : "none";
     if (lightboxState.openLinkBtn) {
       lightboxState.openLinkBtn.style.display = item.link ? "inline-flex" : "none";
     }
+    syncLightboxMediaLabels();
+    preloadUpcomingHighRes();
   }
 
   function stepLightboxSlide(delta) {
@@ -3103,6 +3311,9 @@ function occupiedByControl(target) {
     if (lightboxState.scale <= 1.01) {
       lightboxState.tx = 0;
       lightboxState.ty = 0;
+      schedulePhotoAutoAdvance();
+    } else {
+      clearPhotoAutoTimer();
     }
     applyLightboxTransform();
   }
@@ -3113,11 +3324,15 @@ function occupiedByControl(target) {
     lightboxState.tx = 0;
     lightboxState.ty = 0;
     applyLightboxTransform();
+    schedulePhotoAutoAdvance();
   }
 
   function closeImageLightbox(keepVideoPlaying) {
     clearLightboxHoverTimer();
     clearLightboxExitTimer();
+    stopSeekHold();
+    clearPhotoAutoTimer();
+    clearPreloadTimer();
     restorePortalVideo(!keepVideoPlaying);
     const currentItem = lightboxState.items[lightboxState.index];
     if (currentItem && currentItem.key) {
@@ -3253,6 +3468,169 @@ function occupiedByControl(target) {
       applyLightboxTransform();
     });
     const resetBtn = createLightboxButton("1:1", isZh ? "重設縮放與角度 (0)" : "Reset zoom & rotation (0)", resetLightboxView);
+
+    // 照片模式：單一按鈕三段循環自動播放（關閉 / 2秒 / 5秒）
+    const photoAutoBtn = createLightboxButton(
+      isZh ? "⏸️ 手動" : "⏸️ Manual",
+      isZh ? "照片自動播放切換（手動 → 2秒 → 5秒；末張自動退出）" : "Photo auto-advance (Manual → 2s → 5s; auto-exits after last)",
+      () => {
+        const curSec = Number(state.settings.lightboxPhotoAutoSec) || 0;
+        const nextSec = curSec === 0 ? 2 : curSec === 2 ? 5 : 0;
+        state.settings.lightboxPhotoAutoSec = nextSec;
+        GM_setValue("lightboxPhotoAutoSec", nextSec);
+        syncLightboxMediaLabels();
+        schedulePhotoAutoAdvance();
+      },
+    );
+    photoAutoBtn.id = "ffe-lb-photo-auto";
+
+    // 影片模式：整合快進/退5秒（長按三段漸進加速）、音量、倍速、循環/連播、全螢幕
+    const vidControlsEl = document.createElement("div");
+    vidControlsEl.id = "ffe-lightbox-vid-controls";
+    Object.assign(vidControlsEl.style, {
+      display: "none",
+      alignItems: "center",
+      gap: "4px",
+    });
+
+    const makeSeekHoldBtn = (id, text, title, deltaSec) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.id = id;
+      b.textContent = text;
+      b.title = title;
+      Object.assign(b.style, {
+        border: "1px solid #CBD5E0",
+        borderRadius: "6px",
+        background: "#F7F8FA",
+        color: "#2D3748",
+        fontSize: "12px",
+        fontWeight: "600",
+        padding: "4px 8px",
+        cursor: "pointer",
+        lineHeight: "1.2",
+        display: "inline-flex",
+        alignItems: "center",
+      });
+      b.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        startSeekHold(deltaSec);
+      });
+      b.addEventListener("pointerup", (e) => { e.stopPropagation(); stopSeekHold(); });
+      b.addEventListener("pointercancel", () => stopSeekHold());
+      b.addEventListener("pointerleave", () => stopSeekHold());
+      b.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); });
+      return b;
+    };
+
+    const seekBackBtn = makeSeekHoldBtn("ffe-lb-seek-back", "⏪ -5s", isZh ? "快退 5 秒（按住漸進加速，上限 6 次/秒）" : "Rewind 5s (hold to accelerate up to 6x/s)", -5);
+    const seekFwdBtn = makeSeekHoldBtn("ffe-lb-seek-fwd", "⏩ +5s", isZh ? "快進 5 秒（按住漸進加速，上限 6 次/秒）" : "Forward 5s (hold to accelerate up to 6x/s)", 5);
+    const seekBadgeEl = document.createElement("span");
+    seekBadgeEl.id = "ffe-lb-seek-badge";
+    Object.assign(seekBadgeEl.style, {
+      fontSize: "11px",
+      fontWeight: "700",
+      padding: "2px 6px",
+      borderRadius: "4px",
+      background: "#6B8E9F",
+      color: "#FFFFFF",
+      display: "none",
+      fontFamily: "ui-monospace, monospace",
+    });
+
+    const makeMiniStepBtn = (text, title, onClick) => {
+      const b = createLightboxButton(text, title, onClick);
+      b.style.padding = "3px 6px";
+      b.style.minWidth = "22px";
+      return b;
+    };
+    const makeMiniVal = (id) => {
+      const s = document.createElement("span");
+      s.id = id;
+      Object.assign(s.style, {
+        fontSize: "11.5px",
+        fontWeight: "700",
+        color: "#6B8E9F",
+        minWidth: "32px",
+        textAlign: "center",
+        fontFamily: "ui-monospace, monospace",
+      });
+      return s;
+    };
+
+    const vidVolDown = makeMiniStepBtn("🔊−", isZh ? "降低音量" : "Volume down", () => {
+      if (typeof adjustVolume === "function") adjustVolume(-0.1);
+      syncLightboxMediaLabels();
+    });
+    const vidVolLabelEl = makeMiniVal("ffe-lb-vol-label");
+    const vidVolUp = makeMiniStepBtn("+", isZh ? "提高音量" : "Volume up", () => {
+      if (typeof adjustVolume === "function") adjustVolume(0.1);
+      syncLightboxMediaLabels();
+    });
+
+    const vidSpeedDown = makeMiniStepBtn("⏩−", isZh ? "降低倍速" : "Speed down", () => {
+      if (typeof adjustPlaybackSpeed === "function") adjustPlaybackSpeed(-SPEED_STEP);
+      syncLightboxMediaLabels();
+    });
+    const vidSpeedLabelEl = makeMiniVal("ffe-lb-speed-label");
+    const vidSpeedUp = makeMiniStepBtn("+", isZh ? "提高倍速" : "Speed up", () => {
+      if (typeof adjustPlaybackSpeed === "function") adjustPlaybackSpeed(SPEED_STEP);
+      syncLightboxMediaLabels();
+    });
+
+    const vidLoopBtn = createLightboxButton(
+      isZh ? "⏭️ 連播" : "⏭️ Next",
+      isZh ? "切換影片循環播放／播完自動切下一項（無下項則退出）" : "Toggle video loop vs auto-next/exit",
+      () => {
+        const next = !state.settings.lightboxVideoLoop;
+        state.settings.lightboxVideoLoop = next;
+        GM_setValue("lightboxVideoLoop", next);
+        const cur = lightboxState.items[lightboxState.index];
+        if (cur && cur.type === "video" && cur.videoEl) {
+          cur.videoEl.loop = next;
+        }
+        syncLightboxMediaLabels();
+      },
+    );
+    vidLoopBtn.id = "ffe-lb-vid-loop";
+
+    const fullscreenBtn = createLightboxButton(
+      isZh ? "⛶ 全螢幕" : "⛶ Full",
+      isZh ? "切換影片全螢幕" : "Toggle fullscreen",
+      () => {
+        if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
+          try {
+            const p = document.exitFullscreen();
+            if (p && typeof p.catch === "function") p.catch(() => {});
+          } catch {}
+          return;
+        }
+        const cur = lightboxState.items[lightboxState.index];
+        const v = cur && cur.type === "video" ? cur.videoEl : null;
+        if (v && typeof v.requestFullscreen === "function") {
+          try {
+            const p = v.requestFullscreen();
+            if (p && typeof p.catch === "function") p.catch(() => {});
+          } catch {}
+        }
+      },
+    );
+    fullscreenBtn.id = "ffe-lb-fullscreen";
+
+    vidControlsEl.appendChild(seekBackBtn);
+    vidControlsEl.appendChild(seekFwdBtn);
+    vidControlsEl.appendChild(seekBadgeEl);
+    vidControlsEl.appendChild(vidVolDown);
+    vidControlsEl.appendChild(vidVolLabelEl);
+    vidControlsEl.appendChild(vidVolUp);
+    vidControlsEl.appendChild(vidSpeedDown);
+    vidControlsEl.appendChild(vidSpeedLabelEl);
+    vidControlsEl.appendChild(vidSpeedUp);
+    vidControlsEl.appendChild(vidLoopBtn);
+    vidControlsEl.appendChild(fullscreenBtn);
+
     const pipBtn = createLightboxButton(
       isZh ? "🖼️ 子母畫面" : "🖼️ PiP",
       isZh ? "切換子母畫面 (P)" : "Picture-in-Picture (P)",
@@ -3300,6 +3678,8 @@ function occupiedByControl(target) {
     toolbar.appendChild(hdBadgeEl);
     toolbar.appendChild(rotateBtn);
     toolbar.appendChild(resetBtn);
+    toolbar.appendChild(photoAutoBtn);
+    toolbar.appendChild(vidControlsEl);
     toolbar.appendChild(pipBtn);
     toolbar.appendChild(openLinkBtn);
     toolbar.appendChild(closeBtn);
@@ -3456,9 +3836,13 @@ function occupiedByControl(target) {
       { passive: false },
     );
 
-    // 幻燈片模式中：游標停在媒體與控制列之外空白區靜止 600ms 自動退出
+    // 幻燈片模式中：若開啟「圖外靜止自動退出」且已過 1200ms 保護期，游標停在空白區靜止 600ms 自動退出
     backdrop.addEventListener("pointermove", (e) => {
-      if (!lightboxState.open || lightboxState.dragging) {
+      if (!lightboxState.open || lightboxState.dragging || !state.buttons.lightboxAutoExit) {
+        clearLightboxExitTimer();
+        return;
+      }
+      if (performance.now() - lightboxState.openedAt < 1200) {
         clearLightboxExitTimer();
         return;
       }
@@ -3505,6 +3889,12 @@ function occupiedByControl(target) {
     lightboxState.counterEl = counterEl;
     lightboxState.scaleEl = scaleEl;
     lightboxState.hdBadgeEl = hdBadgeEl;
+    lightboxState.seekBadgeEl = seekBadgeEl;
+    lightboxState.vidControlsEl = vidControlsEl;
+    lightboxState.vidVolLabelEl = vidVolLabelEl;
+    lightboxState.vidSpeedLabelEl = vidSpeedLabelEl;
+    lightboxState.vidLoopBtn = vidLoopBtn;
+    lightboxState.photoAutoBtn = photoAutoBtn;
     lightboxState.bottomNavEl = bottomNavEl;
     lightboxState.prevBtn = prevBtn;
     lightboxState.nextBtn = nextBtn;
@@ -3577,6 +3967,7 @@ function occupiedByControl(target) {
     lightboxState.items = items;
     lightboxState.index = activeIdx;
     lightboxState.open = true;
+    lightboxState.openedAt = performance.now();
     backdrop.style.display = "flex";
     renderLightboxSlide();
     return true;
@@ -3765,6 +4156,12 @@ function occupiedByControl(target) {
     lightboxState.counterEl = null;
     lightboxState.scaleEl = null;
     lightboxState.hdBadgeEl = null;
+    lightboxState.seekBadgeEl = null;
+    lightboxState.vidControlsEl = null;
+    lightboxState.vidVolLabelEl = null;
+    lightboxState.vidSpeedLabelEl = null;
+    lightboxState.vidLoopBtn = null;
+    lightboxState.photoAutoBtn = null;
     lightboxState.bottomNavEl = null;
     lightboxState.prevBtn = null;
     lightboxState.nextBtn = null;
@@ -4864,10 +5261,10 @@ function handleCommentSortHotkey(e) {
       return {
         ariaLabel: "Facebook 全能淨化與多欄增強器 進階設定",
         title: "⚙️ Facebook 全能淨化與多欄增強器 — 進階設定",
-        subtitle: "v2.8.1 控制中心｜所有設定即時生效並自動儲存",
+        subtitle: "v2.9.0 控制中心｜所有設定即時生效並自動儲存",
         closeTitle: "關閉設定視窗",
         lightboxModeLabel: "圖片／影片幻燈片觸發方式",
-        lightboxModeDesc: "自游標完全靜止起算觸發（可於影片媒體抽屜微調 400~1200ms）；圖外靜止 600ms 或點擊圖外／ESC 自動退出",
+        lightboxModeDesc: "自游標完全靜止起算觸發（可於影片媒體抽屜微調 400~1200ms）；點擊圖外或按 ESC 關閉",
         optHover: "游標靜止自動展開（預設 600ms，抽屜可調）",
         optShift: "按住 Shift + 懸停展開",
         optButton: "僅點擊右上角 🔍 按鈕",
@@ -4892,7 +5289,8 @@ function handleCommentSortHotkey(e) {
               { key: "hoverPlayVideo", label: "動態牆影片懸浮播放（僅限影片畫面區塊）", desc: "Feed 動態牆影片與內嵌 Reels/Watch 預設不自動播放，滑鼠移入影片畫面時有聲播放、移開暫停" },
               { key: "videoHotkeys", label: "影片進度與倍速快捷鍵", desc: "播放影片時按 ←/→ 快退/快進 5 秒、[/] 即時調整倍速（自動避開輸入框）" },
               { key: "videoSeekBar", label: "影片／Reels 底部可點擊進度條", desc: "於播放或懸浮中的影片底部顯示可點擊／拖曳進度條與時間預覽（點擊不觸發暫停）" },
-              { key: "imageLightbox", label: "貼文圖片／影片懸浮全畫面幻燈片", desc: "游標靜止自動展開無裁切全畫面預覽（支援圖影混合切換、中央下方切換鈕、滾輪縮放、頂部子母畫面 PiP 與自動退場）" },
+              { key: "imageLightbox", label: "貼文圖片／影片懸浮全畫面幻燈片", desc: "游標靜止自動展開無裁切全畫面預覽（支援圖影混合、快進退漸進加速、連播自動退場、原圖靜默預載與頂部 PiP）" },
+              { key: "lightboxAutoExit", label: "幻燈片圖外靜止 600ms 自動退出（預設關閉）", desc: "開啟後游標停留在媒體外空白處靜止 600ms 會自動退出（附 1200ms 展開防閃退保護）；關閉時僅點擊圖外或按 ESC 退出" },
               { key: "reelPauseOnEnd", label: "所有影片播完自動暫停（取消循環）", desc: "動態牆影片、Reels 與 Watch 播放至結尾時自動暫停，避免重複循環洗腦" },
               { key: "reelsTitleHide", label: "Reels 播放時自動隱藏標題遮罩", desc: "播放 Reels 時淡出標題文字，暫停或移入滑鼠時恢復" },
               { key: "cleanRightRail", label: "隱藏右側欄（贊助／聯絡人／群聊）", desc: "移除右側欄區塊，釋放橫向瀏覽空間" },
@@ -4924,10 +5322,10 @@ function handleCommentSortHotkey(e) {
     return {
       ariaLabel: "FB Feed Enhancer Advanced Settings",
       title: "⚙️ Facebook All-in-One Cleaner & Enhancer — Settings",
-      subtitle: "v2.8.1 Control Center | Changes apply immediately and auto-save",
+      subtitle: "v2.9.0 Control Center | Changes apply immediately and auto-save",
       closeTitle: "Close settings",
       lightboxModeLabel: "Media Lightbox Trigger Mode",
-      lightboxModeDesc: "Triggers after pointer rests still (400-1200ms adjustable in Media drawer); auto-exits after 600ms outside media or click/ESC",
+      lightboxModeDesc: "Triggers after pointer rests still (400-1200ms adjustable in Media drawer); click outside or press ESC to close",
       optHover: "Still-hover auto-open (Default 600ms)",
       optShift: "Hold Shift + Hover",
       optButton: "Click top-right 🔍 button only",
@@ -4952,7 +5350,8 @@ function handleCommentSortHotkey(e) {
             { key: "hoverPlayVideo", label: "Feed video hover-to-play (video frame only)", desc: "Prevents Feed & embedded Reels/Watch autoplay; plays with sound on video frame hover and pauses on leave" },
             { key: "videoHotkeys", label: "Video seek & speed hotkeys", desc: "Press ←/→ to seek 5s, [/] to adjust speed (ignores text inputs)" },
             { key: "videoSeekBar", label: "Clickable bottom seek bar for Videos & Reels", desc: "Shows a clickable & draggable progress bar with time preview at the bottom of playing/hovered videos" },
-            { key: "imageLightbox", label: "Post image & video hover fullscreen lightbox", desc: "Still-hover uncropped fullscreen preview for images & videos with wheel zoom, bottom switcher, top PiP & auto-exit" },
+            { key: "imageLightbox", label: "Post image & video hover fullscreen lightbox", desc: "Still-hover uncropped preview for images & videos with full toolbar, auto-advance, HD preload & top PiP" },
+            { key: "lightboxAutoExit", label: "Auto-exit lightbox after 600ms hover outside media (Default Off)", desc: "When enabled, resting pointer on blank backdrop exits after 600ms (with 1200ms open grace period); off requires click or ESC" },
             { key: "reelPauseOnEnd", label: "Pause all videos at end instead of looping", desc: "Automatically pauses Feed videos, Reels & Watch when reaching the end" },
             { key: "reelsTitleHide", label: "Auto-hide Reels title overlay during playback", desc: "Fades out Reels caption text while playing; restores on pause or hover" },
             { key: "cleanRightRail", label: "Hide Right Rail (Sponsored / Contacts / Chats)", desc: "Removes the right sidebar to maximize feed width" },
@@ -5031,6 +5430,7 @@ function handleCommentSortHotkey(e) {
       videoHotkeys: true,
       videoSeekBar: true,
       imageLightbox: true,
+      lightboxAutoExit: false,
       reelPauseOnEnd: false,
       reelsTitleHide: true,
       cleanRightRail: false,
@@ -5053,6 +5453,10 @@ function handleCommentSortHotkey(e) {
     GM_setValue("imageLightboxMode", "hover");
     state.settings.imageLightboxDelay = 600;
     GM_setValue("imageLightboxDelay", 600);
+    state.settings.lightboxVideoLoop = false;
+    GM_setValue("lightboxVideoLoop", false);
+    state.settings.lightboxPhotoAutoSec = 0;
+    GM_setValue("lightboxPhotoAutoSec", 0);
     state.settings.keywordBlacklist = "";
     GM_setValue("keywordBlacklist", "");
 
