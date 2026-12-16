@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.5.1 (2026-12-16)
+
+### Fixed
+- **修復 Greasy Fork Webhook 同步因英文 `@name` 達 101 字元（超過 100 字元硬上限）被拒問題**：
+  - 將英文 `@name` / `@name:en` 精簡為 84 字元（`Facebook All-in-One Cleaner & Enhancer | Ad-Free, Multi-Column, All Comments & Reels`），確保各語系 `@name*` 皆 $\le 100$ 字元、各語系 `@description*` 皆 $\le 500$ 字元。
+
 ## v2.5.0 (2026-12-16)
 
 ### Added

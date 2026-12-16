@@ -1,13 +1,13 @@
 // ==UserScript==
-// @name               Facebook All-in-One Cleaner & Enhancer | Ad-Free, Multi-Column, All Comments, No Auto-Refresh & Reels
-// @name:en            Facebook All-in-One Cleaner & Enhancer | Ad-Free, Multi-Column, All Comments, No Auto-Refresh & Reels
+// @name               Facebook All-in-One Cleaner & Enhancer | Ad-Free, Multi-Column, All Comments & Reels
+// @name:en            Facebook All-in-One Cleaner & Enhancer | Ad-Free, Multi-Column, All Comments & Reels
 // @name:zh-CN         Facebook 全能净化与多栏增强器｜去广告・全部评论・防自动刷新・Reels 净化・去登录墙
 // @name:zh            Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
 // @name:zh-Hant       Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
 // @name:zh-HK         Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
 // @name:zh-TW         Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
 // @namespace          https://github.com/koeissr/fb-feed-enhancer
-// @version            2.5.0
+// @version            2.5.1
 // @description        One zero-network-permission userscript with 8+ Facebook upgrades: multi-column scroll fix, block tab auto-refresh, default All/Newest comments, full media suite (hover play/clickable seek bar/speed/PiP/hotkeys/Reels no-loop & title auto-hide), deep UI cleaner, guest login-wall bypass, link sanitizer, Ad/Meta AI/keyword filter, plus a 4-category drawer & bilingual settings modal. Based on "Facebook Worker's Wisdom DX" by Dxzy (MIT License).
 // @description:en     One zero-network-permission userscript with 8+ Facebook upgrades: multi-column scroll fix, block tab auto-refresh, default All/Newest comments, full media suite (hover play/clickable seek bar/speed/PiP/hotkeys/Reels no-loop & title auto-hide), deep UI cleaner, guest login-wall bypass, link sanitizer, Ad/Meta AI/keyword filter, plus a 4-category drawer & bilingual settings modal. Based on "Facebook Worker's Wisdom DX" by Dxzy (MIT License).
 // @description:zh-CN  1 个零联网权限脚本整合 8+ 项 FB 核心增强：多栏排版防回滚、防切标签页自动刷新、默认切换全部/最新评论、完整视频强化（悬停播放／可点进度条／倍速／PiP／快捷键／Reels 防重播与隐藏标题）、界面深度净化、访客去登录墙、外链净化、广告／Meta AI／关键词黑名单，搭配 4 分类抽屉与双语设置弹窗。改编自 Dxzy 之 Facebook Worker's Wisdom DX (MIT)。
@@ -3547,7 +3547,7 @@ function handleCommentSortHotkey(e) {
       return {
         ariaLabel: "FB Feed Enhancer 進階設定",
         title: "⚙️ FB 動態牆增強器 — 進階設定",
-        subtitle: "v2.5.0 控制中心｜所有設定即時生效並自動儲存",
+        subtitle: "v2.5.1 控制中心｜所有設定即時生效並自動儲存",
         closeTitle: "關閉設定視窗",
         commentSectionTitle: "留言排序偏好與快捷鍵",
         commentSortLabel: "預設留言排序目標",
@@ -3601,7 +3601,7 @@ function handleCommentSortHotkey(e) {
     return {
       ariaLabel: "FB Feed Enhancer Advanced Settings",
       title: "⚙️ Facebook Feed Enhancer — Settings",
-      subtitle: "v2.5.0 Control Center | Changes apply immediately and auto-save",
+      subtitle: "v2.5.1 Control Center | Changes apply immediately and auto-save",
       closeTitle: "Close settings",
       commentSectionTitle: "Comment Sorting & Hotkeys",
       commentSortLabel: "Default comment sort target",
