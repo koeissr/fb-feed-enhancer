@@ -7,14 +7,14 @@
 // @name:zh-HK         Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
 // @name:zh-TW         Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
 // @namespace          https://github.com/koeissr/fb-feed-enhancer
-// @version            2.5.1
-// @description        One zero-network-permission userscript with 8+ Facebook upgrades: multi-column scroll fix, block tab auto-refresh, default All/Newest comments, full media suite (hover play/clickable seek bar/speed/PiP/hotkeys/Reels no-loop & title auto-hide), deep UI cleaner, guest login-wall bypass, link sanitizer, Ad/Meta AI/keyword filter, plus a 4-category drawer & bilingual settings modal. Based on "Facebook Worker's Wisdom DX" by Dxzy (MIT License).
-// @description:en     One zero-network-permission userscript with 8+ Facebook upgrades: multi-column scroll fix, block tab auto-refresh, default All/Newest comments, full media suite (hover play/clickable seek bar/speed/PiP/hotkeys/Reels no-loop & title auto-hide), deep UI cleaner, guest login-wall bypass, link sanitizer, Ad/Meta AI/keyword filter, plus a 4-category drawer & bilingual settings modal. Based on "Facebook Worker's Wisdom DX" by Dxzy (MIT License).
-// @description:zh-CN  1 个零联网权限脚本整合 8+ 项 FB 核心增强：多栏排版防回滚、防切标签页自动刷新、默认切换全部/最新评论、完整视频强化（悬停播放／可点进度条／倍速／PiP／快捷键／Reels 防重播与隐藏标题）、界面深度净化、访客去登录墙、外链净化、广告／Meta AI／关键词黑名单，搭配 4 分类抽屉与双语设置弹窗。改编自 Dxzy 之 Facebook Worker's Wisdom DX (MIT)。
-// @description:zh     1 支零聯網權限腳本整合 8+ 項 FB 核心增強：多欄排版防回捲、防切分頁自動重整、預設切換所有/最新留言、完整影音強化（懸浮播放／可點進度條／倍速／PiP／快捷鍵／Reels 防重播與隱藏標題）、介面深度淨化、訪客去登入牆、外連淨化、廣告／Meta AI／關鍵字黑名單，搭配 4 分類抽屜與雙語設定彈窗。改編自 Dxzy 之 Facebook Worker's Wisdom DX (MIT)。
-// @description:zh-Hant 1 支零聯網權限腳本整合 8+ 項 FB 核心增強：多欄排版防回捲、防切分頁自動重整、預設切換所有/最新留言、完整影音強化（懸浮播放／可點進度條／倍速／PiP／快捷鍵／Reels 防重播與隱藏標題）、介面深度淨化、訪客去登入牆、外連淨化、廣告／Meta AI／關鍵字黑名單，搭配 4 分類抽屜與雙語設定彈窗。改編自 Dxzy 之 Facebook Worker's Wisdom DX (MIT)。
-// @description:zh-HK  1 支零聯網權限腳本整合 8+ 項 FB 核心增強：多欄排版防回捲、防切分頁自動重整、預設切換所有/最新留言、完整影音強化（懸浮播放／可點進度條／倍速／PiP／快捷鍵／Reels 防重播與隱藏標題）、介面深度淨化、訪客去登入牆、外連淨化、廣告／Meta AI／關鍵字黑名單，搭配 4 分類抽屜與雙語設定彈窗。改編自 Dxzy 之 Facebook Worker's Wisdom DX (MIT)。
-// @description:zh-TW  1 支零聯網權限腳本整合 8+ 項 FB 核心增強：多欄排版防回捲、防切分頁自動重整、預設切換所有/最新留言、完整影音強化（懸浮播放／可點進度條／倍速／PiP／快捷鍵／Reels 防重播與隱藏標題）、介面深度淨化、訪客去登入牆、外連淨化、廣告／Meta AI／關鍵字黑名單，搭配 4 分類抽屜與雙語設定彈窗。改編自 Dxzy 之 Facebook Worker's Wisdom DX (MIT)。
+// @version            2.6.0
+// @description        One zero-network-permission userscript with 9+ Facebook upgrades: multi-column scroll fix, hover fullscreen image lightbox (zoom & multi-photo switch), block tab auto-refresh, All/Newest comments, full media suite (hover play/seek bar/speed/PiP/Reels no-loop & title hide), deep UI cleaner, guest login-wall bypass, link sanitizer & Ad/Meta AI/keyword filter. Based on Dxzy's Worker's Wisdom DX (MIT).
+// @description:en     One zero-network-permission userscript with 9+ Facebook upgrades: multi-column scroll fix, hover fullscreen image lightbox (zoom & multi-photo switch), block tab auto-refresh, All/Newest comments, full media suite (hover play/seek bar/speed/PiP/Reels no-loop & title hide), deep UI cleaner, guest login-wall bypass, link sanitizer & Ad/Meta AI/keyword filter. Based on Dxzy's Worker's Wisdom DX (MIT).
+// @description:zh-CN  1 个零联网权限脚本整合 9+ 项 FB 核心增强：多栏排版防回滚、贴文图片悬停全屏幻灯片（滚轮缩放／左右切图）、防切标签页自动刷新、默认切换全部/最新评论、完整视频强化（悬停播放／可点进度条／倍速／PiP／Reels 防重播与隐藏标题）、界面深度净化、访客去登录墙、外链净化、广告／Meta AI／关键词黑名单，搭配 4 分类抽屉与双语设置弹窗。改编自 Dxzy 之 Worker's Wisdom DX (MIT)。
+// @description:zh     1 支零聯網權限腳本整合 9+ 項 FB 核心增強：多欄排版防回捲、貼文圖片懸浮全畫面幻燈片（滾輪縮放／左右切圖）、防切分頁自動重整、預設切換所有/最新留言、完整影音強化（懸浮播放／可點進度條／倍速／PiP／Reels 防重播與隱藏標題）、介面深度淨化、訪客去登入牆、外連淨化、廣告／Meta AI／關鍵字黑名單，搭配 4 分類抽屜與雙語設定彈窗。改編自 Dxzy 之 Worker's Wisdom DX (MIT)。
+// @description:zh-Hant 1 支零聯網權限腳本整合 9+ 項 FB 核心增強：多欄排版防回捲、貼文圖片懸浮全畫面幻燈片（滾輪縮放／左右切圖）、防切分頁自動重整、預設切換所有/最新留言、完整影音強化（懸浮播放／可點進度條／倍速／PiP／Reels 防重播與隱藏標題）、介面深度淨化、訪客去登入牆、外連淨化、廣告／Meta AI／關鍵字黑名單，搭配 4 分類抽屜與雙語設定彈窗。改編自 Dxzy 之 Worker's Wisdom DX (MIT)。
+// @description:zh-HK  1 支零聯網權限腳本整合 9+ 項 FB 核心增強：多欄排版防回捲、貼文圖片懸浮全畫面幻燈片（滾輪縮放／左右切圖）、防切分頁自動重整、預設切換所有/最新留言、完整影音強化（懸浮播放／可點進度條／倍速／PiP／Reels 防重播與隱藏標題）、介面深度淨化、訪客去登入牆、外連淨化、廣告／Meta AI／關鍵字黑名單，搭配 4 分類抽屜與雙語設定彈窗。改編自 Dxzy 之 Worker's Wisdom DX (MIT)。
+// @description:zh-TW  1 支零聯網權限腳本整合 9+ 項 FB 核心增強：多欄排版防回捲、貼文圖片懸浮全畫面幻燈片（滾輪縮放／左右切圖）、防切分頁自動重整、預設切換所有/最新留言、完整影音強化（懸浮播放／可點進度條／倍速／PiP／Reels 防重播與隱藏標題）、介面深度淨化、訪客去登入牆、外連淨化、廣告／Meta AI／關鍵字黑名單，搭配 4 分類抽屜與雙語設定彈窗。改編自 Dxzy 之 Worker's Wisdom DX (MIT)。
 // @author             koeissr (based on Dxzy)
 // @icon               https://www.google.com/s2/favicons?sz=64&domain=facebook.com
 // @match              https://www.facebook.com/*
@@ -176,6 +176,7 @@ const HAS_SCROLL_END = "onscrollend" in window;
       speed: GM_getValue("speedEnabled", false),
       videoHotkeys: GM_getValue("videoHotkeysEnabled", true),
       videoSeekBar: GM_getValue("videoSeekBarEnabled", true),
+      imageLightbox: GM_getValue("imageLightboxEnabled", true),
       reelPauseOnEnd: GM_getValue("reelPauseOnEndEnabled", false),
       columns: GM_getValue("columnsEnabled", false),
       height: GM_getValue("heightEnabled", false),
@@ -200,6 +201,7 @@ const HAS_SCROLL_END = "onscrollend" in window;
       maxHeight: GM_getValue("maxHeight", CONFIG.DEFAULT_MAX_HEIGHT),
       hoverPad: GM_getValue("hoverPad", CONFIG.DEFAULT_HOVER_PAD),
       commentSortMode: GM_getValue("commentSortMode", "all"),
+      imageLightboxMode: GM_getValue("imageLightboxMode", "hover400"),
       keywordBlacklist: GM_getValue("keywordBlacklist", ""),
     },
     initialized: false,
@@ -370,7 +372,7 @@ function getActiveFbDialogs() {
   const active = [];
   for (let i = 0; i < dialogs.length; i++) {
     const d = dialogs[i];
-    if (!d.isConnected || d.id === "ffe-settings-modal") continue;
+    if (!d.isConnected || d.id === "ffe-settings-modal" || d.id === "ffe-image-lightbox" || d.hasAttribute("data-ffe-ui")) continue;
     if (d.hasAttribute("data-ffe-login-wall") || d.getAttribute("aria-hidden") === "true") continue;
     if (d.closest('[aria-hidden="true"], [inert]')) continue;
     const st = window.getComputedStyle(d);
@@ -416,7 +418,7 @@ function isPostSeeMore(el) {
   if (isHiddenOrInert(el) || isNavigationLinkElement(el)) return false;
   if (inCommentScope(el)) return false;
   if (el.closest(CONFIG.POST_HEADER_SELECTOR)) return false;
-  if (el.closest(".ww-rail, .ffe-drawer, #ffe-settings-modal")) return false;
+  if (el.closest(".ww-rail, .ffe-drawer, #ffe-settings-modal, #ffe-image-lightbox, #ffe-img-zoom-btn")) return false;
   const txt = (el.textContent || "").trim();
   if (!txt || txt.length > 20 || !SEE_MORE_TEXT_RE.test(txt)) return false;
   if (el.closest(CONFIG.STORY_MSG_SELECTOR)) return true;
@@ -2476,6 +2478,728 @@ function occupiedByControl(target) {
     }
   }
 
+  /* === MODULE: src/modules/image_lightbox.js === */
+  /* === 貼文圖片懸浮全畫面幻燈片預覽與縮放切換 (v2.6.0) === */
+  const LIGHTBOX_ZINDEX = "2147483500";
+  const ZOOM_BTN_ZINDEX = "2147483100";
+  const lightboxState = {
+    open: false,
+    items: [],
+    index: 0,
+    scale: 1,
+    rotation: 0,
+    tx: 0,
+    ty: 0,
+    dragging: false,
+    dragMoved: false,
+    dragStartX: 0,
+    dragStartY: 0,
+    originTx: 0,
+    originTy: 0,
+    hoverTimer: 0,
+    hoverCandidate: null,
+    lastPointerX: 0,
+    lastPointerY: 0,
+    lastClosedAt: 0,
+    lastClosedSrc: "",
+    backdrop: null,
+    imgEl: null,
+    counterEl: null,
+    scaleEl: null,
+    prevBtn: null,
+    nextBtn: null,
+    openLinkBtn: null,
+    zoomBtn: null,
+    zoomBtnTarget: null,
+  };
+
+  function isImageLightboxOpen() {
+    return !!lightboxState.open;
+  }
+
+  function clearLightboxHoverTimer() {
+    if (lightboxState.hoverTimer) {
+      clearTimeout(lightboxState.hoverTimer);
+      lightboxState.hoverTimer = 0;
+    }
+    lightboxState.hoverCandidate = null;
+  }
+
+  function hideZoomTriggerButton() {
+    lightboxState.zoomBtnTarget = null;
+    if (lightboxState.zoomBtn) {
+      lightboxState.zoomBtn.style.display = "none";
+    }
+  }
+
+  function getImageSourceUrl(img) {
+    if (!img || img.tagName !== "IMG") return "";
+    const cur = typeof img.currentSrc === "string" ? img.currentSrc.trim() : "";
+    if (cur) return cur;
+    const raw = img.getAttribute("src");
+    return typeof raw === "string" ? raw.trim() : "";
+  }
+
+  function isEligiblePostImage(img) {
+    if (!img || img.tagName !== "IMG" || !img.isConnected) return false;
+    const src = getImageSourceUrl(img);
+    if (!src || src.startsWith("data:image/svg")) return false;
+    if (img.closest(".ww-rail, .ffe-drawer, #ffe-settings-modal, #ffe-image-lightbox, #ffe-img-zoom-btn")) return false;
+    if (img.closest('[data-ffe-filtered="1"], [aria-hidden="true"], [inert]')) return false;
+    if (img.closest("[data-commentid]")) return false;
+    if (img.closest('[data-ad-rendering-role="profile_name"], h2, h3')) return false;
+    if (img.closest("video")) return false;
+    const st = window.getComputedStyle(img);
+    if (st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity) === 0) return false;
+    const r = img.getBoundingClientRect();
+    if (r.width < 120 || r.height < 90) return false;
+    if (img.complete && img.naturalWidth > 0 && (img.naturalWidth < 160 || img.naturalHeight < 120)) return false;
+    return true;
+  }
+
+  function getPhotoLinkForImage(img) {
+    const a = img.closest ? img.closest("a[href]") : null;
+    if (!a) return "";
+    const raw = a.getAttribute("href");
+    if (!raw || raw.startsWith("#") || raw.startsWith("javascript:")) return "";
+    if (typeof cleanFacebookUrl === "function") {
+      try {
+        return cleanFacebookUrl(raw);
+      } catch {
+        return raw;
+      }
+    }
+    return raw;
+  }
+
+  function collectPostImages(targetImg) {
+    const postRoot =
+      targetImg.closest('[role="article"]') ||
+      targetImg.closest("[aria-posinset]") ||
+      targetImg.closest("[data-store-id]") ||
+      targetImg.parentElement;
+    const imgs = postRoot && postRoot.querySelectorAll ? postRoot.querySelectorAll("img") : [targetImg];
+    const items = [];
+    const seen = new Set();
+    let activeIdx = 0;
+
+    for (let i = 0; i < imgs.length; i++) {
+      const el = imgs[i];
+      if (el !== targetImg && !isEligiblePostImage(el)) continue;
+      const src = getImageSourceUrl(el);
+      if (!src || seen.has(src)) continue;
+      seen.add(src);
+      if (el === targetImg) activeIdx = items.length;
+      items.push({
+        src,
+        link: getPhotoLinkForImage(el),
+        natW: el.naturalWidth > 0 ? el.naturalWidth : 0,
+        natH: el.naturalHeight > 0 ? el.naturalHeight : 0,
+        alt: el.getAttribute("alt") ? el.getAttribute("alt") : "",
+      });
+    }
+
+    if (!items.length) {
+      const src = getImageSourceUrl(targetImg);
+      if (src) {
+        items.push({
+          src,
+          link: getPhotoLinkForImage(targetImg),
+          natW: targetImg.naturalWidth > 0 ? targetImg.naturalWidth : 0,
+          natH: targetImg.naturalHeight > 0 ? targetImg.naturalHeight : 0,
+          alt: targetImg.getAttribute("alt") ? targetImg.getAttribute("alt") : "",
+        });
+      }
+      activeIdx = 0;
+    }
+    return { items, activeIdx };
+  }
+
+  function applyLightboxTransform() {
+    const img = lightboxState.imgEl;
+    if (!img) return;
+    img.style.transform = `translate3d(${Math.round(lightboxState.tx)}px, ${Math.round(lightboxState.ty)}px, 0) scale(${lightboxState.scale.toFixed(3)}) rotate(${lightboxState.rotation}deg)`;
+    img.style.cursor = lightboxState.scale > 1.01 ? (lightboxState.dragging ? "grabbing" : "grab") : "zoom-in";
+    if (lightboxState.scaleEl) {
+      lightboxState.scaleEl.textContent = `${Math.round(lightboxState.scale * 100)}%`;
+    }
+  }
+
+  function applyLightboxNaturalSizing(item) {
+    const img = lightboxState.imgEl;
+    if (!img) return;
+    const natW = img.naturalWidth > 0 ? img.naturalWidth : item.natW;
+    const natH = img.naturalHeight > 0 ? img.naturalHeight : item.natH;
+    // 解析度大於視口時全圖滿版無裁切，解析度小於滿版時維持 1:1 原圖尺寸呈現
+    img.style.maxWidth = natW > 0 ? `min(94vw, ${natW}px)` : "94vw";
+    img.style.maxHeight = natH > 0 ? `min(86vh, ${natH}px)` : "86vh";
+    img.style.width = "auto";
+    img.style.height = "auto";
+  }
+
+  function renderLightboxSlide() {
+    const item = lightboxState.items[lightboxState.index];
+    if (!item || !lightboxState.imgEl) return;
+    lightboxState.scale = 1;
+    lightboxState.rotation = 0;
+    lightboxState.tx = 0;
+    lightboxState.ty = 0;
+    const img = lightboxState.imgEl;
+    img.src = item.src;
+    img.alt = item.alt;
+    applyLightboxNaturalSizing(item);
+    applyLightboxTransform();
+
+    const total = lightboxState.items.length;
+    if (lightboxState.counterEl) {
+      lightboxState.counterEl.textContent = `${lightboxState.index + 1} / ${total}`;
+    }
+    const multi = total > 1;
+    if (lightboxState.prevBtn) lightboxState.prevBtn.style.display = multi ? "flex" : "none";
+    if (lightboxState.nextBtn) lightboxState.nextBtn.style.display = multi ? "flex" : "none";
+    if (lightboxState.openLinkBtn) {
+      lightboxState.openLinkBtn.style.display = item.link ? "inline-flex" : "none";
+    }
+  }
+
+  function stepLightboxSlide(delta) {
+    if (!lightboxState.open || lightboxState.items.length <= 1) return false;
+    const len = lightboxState.items.length;
+    lightboxState.index = (lightboxState.index + delta + len) % len;
+    renderLightboxSlide();
+    return true;
+  }
+
+  function zoomLightboxBy(factor) {
+    if (!lightboxState.open) return;
+    const next = Math.max(0.5, Math.min(5.0, lightboxState.scale * factor));
+    lightboxState.scale = Number(next.toFixed(3));
+    if (lightboxState.scale <= 1.01) {
+      lightboxState.tx = 0;
+      lightboxState.ty = 0;
+    }
+    applyLightboxTransform();
+  }
+
+  function resetLightboxView() {
+    lightboxState.scale = 1;
+    lightboxState.rotation = 0;
+    lightboxState.tx = 0;
+    lightboxState.ty = 0;
+    applyLightboxTransform();
+  }
+
+  function closeImageLightbox() {
+    clearLightboxHoverTimer();
+    const currentItem = lightboxState.items[lightboxState.index];
+    if (currentItem && currentItem.src) {
+      lightboxState.lastClosedSrc = currentItem.src;
+      lightboxState.lastClosedAt = performance.now();
+    }
+    lightboxState.open = false;
+    lightboxState.dragging = false;
+    lightboxState.dragMoved = false;
+    lightboxState.items = [];
+    lightboxState.index = 0;
+    if (lightboxState.backdrop) {
+      lightboxState.backdrop.style.display = "none";
+    }
+    if (lightboxState.imgEl) {
+      lightboxState.imgEl.removeAttribute("src");
+    }
+  }
+
+  function createLightboxButton(text, title, onClick) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = text;
+    btn.title = title;
+    Object.assign(btn.style, {
+      border: "1px solid #CBD5E0",
+      borderRadius: "6px",
+      background: "#F7F8FA",
+      color: "#2D3748",
+      fontSize: "12px",
+      fontWeight: "600",
+      padding: "4px 9px",
+      cursor: "pointer",
+      lineHeight: "1.2",
+      display: "inline-flex",
+      alignItems: "center",
+      justifyContent: "center",
+    });
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      onClick(e);
+    });
+    return btn;
+  }
+
+  function ensureLightboxDom() {
+    if (lightboxState.backdrop && lightboxState.backdrop.isConnected) return lightboxState.backdrop;
+    if (!document.body) return null;
+    const isZh = typeof isZhLocale === "function" ? isZhLocale() : true;
+
+    const backdrop = document.createElement("div");
+    backdrop.id = "ffe-image-lightbox";
+    backdrop.setAttribute("data-ffe-ui", "1");
+    backdrop.setAttribute("aria-modal", "true");
+    Object.assign(backdrop.style, {
+      position: "fixed",
+      inset: "0",
+      width: "100vw",
+      height: "100vh",
+      background: "rgba(38, 46, 58, 0.86)",
+      backdropFilter: "blur(4px)",
+      zIndex: LIGHTBOX_ZINDEX,
+      display: "none",
+      alignItems: "center",
+      justifyContent: "center",
+      userSelect: "none",
+      overflow: "hidden",
+    });
+
+    // 頂部淺色系控制膠囊列
+    const toolbar = document.createElement("div");
+    Object.assign(toolbar.style, {
+      position: "fixed",
+      top: "14px",
+      left: "50%",
+      transform: "translateX(-50%)",
+      display: "flex",
+      alignItems: "center",
+      gap: "6px",
+      padding: "6px 10px",
+      borderRadius: "10px",
+      background: "rgba(247, 248, 250, 0.96)",
+      border: "1px solid #CBD5E0",
+      boxShadow: "0 6px 20px rgba(30, 41, 59, 0.22)",
+      zIndex: "2",
+      fontFamily: "system-ui, -apple-system, sans-serif",
+    });
+
+    const counterEl = document.createElement("span");
+    Object.assign(counterEl.style, {
+      fontSize: "12px",
+      fontWeight: "700",
+      color: "#2D3748",
+      padding: "0 4px",
+      fontFamily: "ui-monospace, monospace",
+    });
+    const scaleEl = document.createElement("span");
+    Object.assign(scaleEl.style, {
+      fontSize: "12px",
+      fontWeight: "600",
+      color: "#6B8E9F",
+      minWidth: "40px",
+      textAlign: "center",
+      fontFamily: "ui-monospace, monospace",
+    });
+
+    const rotateBtn = createLightboxButton("⟲", isZh ? "旋轉 90° (R)" : "Rotate 90° (R)", () => {
+      lightboxState.rotation = (lightboxState.rotation + 90) % 360;
+      applyLightboxTransform();
+    });
+    const resetBtn = createLightboxButton("1:1", isZh ? "重設縮放與角度 (0)" : "Reset zoom & rotation (0)", resetLightboxView);
+    const openLinkBtn = createLightboxButton(
+      isZh ? "🔗 原相片頁" : "🔗 Original",
+      isZh ? "於新分頁開啟 FB 原相片頁" : "Open original Facebook photo page",
+      () => {
+        const cur = lightboxState.items[lightboxState.index];
+        if (cur && cur.link) {
+          window.open(cur.link, "_blank", "noopener,noreferrer");
+        }
+      },
+    );
+    const closeBtn = createLightboxButton("✕", isZh ? "關閉 (ESC)" : "Close (ESC)", closeImageLightbox);
+    closeBtn.style.background = "#7D9D8B";
+    closeBtn.style.color = "#FFFFFF";
+    closeBtn.style.borderColor = "#7D9D8B";
+
+    toolbar.appendChild(counterEl);
+    toolbar.appendChild(scaleEl);
+    toolbar.appendChild(rotateBtn);
+    toolbar.appendChild(resetBtn);
+    toolbar.appendChild(openLinkBtn);
+    toolbar.appendChild(closeBtn);
+    toolbar.addEventListener("click", (e) => e.stopPropagation());
+
+    // 左右切換箭頭
+    const makeNavBtn = (symbol, side, delta, label) => {
+      const nav = document.createElement("button");
+      nav.type = "button";
+      nav.textContent = symbol;
+      nav.title = label;
+      Object.assign(nav.style, {
+        position: "fixed",
+        top: "50%",
+        transform: "translateY(-50%)",
+        [side]: "18px",
+        width: "44px",
+        height: "44px",
+        borderRadius: "50%",
+        border: "1px solid #CBD5E0",
+        background: "rgba(247, 248, 250, 0.92)",
+        color: "#2D3748",
+        fontSize: "20px",
+        fontWeight: "700",
+        cursor: "pointer",
+        display: "none",
+        alignItems: "center",
+        justifyContent: "center",
+        boxShadow: "0 4px 14px rgba(30, 41, 59, 0.25)",
+        zIndex: "2",
+      });
+      nav.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        stepLightboxSlide(delta);
+      });
+      return nav;
+    };
+    const prevBtn = makeNavBtn("‹", "left", -1, isZh ? "上一張 (←)" : "Previous (←)");
+    const nextBtn = makeNavBtn("›", "right", 1, isZh ? "下一張 (→)" : "Next (→)");
+
+    const imgEl = document.createElement("img");
+    imgEl.draggable = false;
+    Object.assign(imgEl.style, {
+      display: "block",
+      objectFit: "contain",
+      borderRadius: "4px",
+      boxShadow: "0 12px 36px rgba(15, 23, 42, 0.35)",
+      transition: "transform 0.08s ease-out",
+      transformOrigin: "center center",
+      cursor: "zoom-in",
+    });
+
+    imgEl.addEventListener("load", () => {
+      const cur = lightboxState.items[lightboxState.index];
+      if (cur) applyLightboxNaturalSizing(cur);
+    });
+
+    imgEl.addEventListener("dblclick", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (Math.abs(lightboxState.scale - 1) > 0.05 || lightboxState.rotation !== 0) {
+        resetLightboxView();
+      } else {
+        zoomLightboxBy(2);
+      }
+    });
+
+    imgEl.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.stopPropagation();
+      if (lightboxState.scale <= 1.01) return;
+      e.preventDefault();
+      lightboxState.dragging = true;
+      lightboxState.dragMoved = false;
+      lightboxState.dragStartX = e.clientX;
+      lightboxState.dragStartY = e.clientY;
+      lightboxState.originTx = lightboxState.tx;
+      lightboxState.originTy = lightboxState.ty;
+      try {
+        imgEl.setPointerCapture?.(e.pointerId);
+      } catch {}
+      applyLightboxTransform();
+    });
+
+    imgEl.addEventListener("pointermove", (e) => {
+      if (!lightboxState.dragging) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const dx = e.clientX - lightboxState.dragStartX;
+      const dy = e.clientY - lightboxState.dragStartY;
+      if (Math.hypot(dx, dy) > 3) lightboxState.dragMoved = true;
+      lightboxState.tx = lightboxState.originTx + dx;
+      lightboxState.ty = lightboxState.originTy + dy;
+      applyLightboxTransform();
+    });
+
+    const endPan = (e) => {
+      if (!lightboxState.dragging) return;
+      lightboxState.dragging = false;
+      try {
+        imgEl.releasePointerCapture?.(e.pointerId);
+      } catch {}
+      applyLightboxTransform();
+    };
+    imgEl.addEventListener("pointerup", endPan);
+    imgEl.addEventListener("pointercancel", endPan);
+    imgEl.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (lightboxState.dragMoved) {
+        lightboxState.dragMoved = false;
+        return;
+      }
+      if (lightboxState.scale <= 1.01) {
+        zoomLightboxBy(1.75);
+      }
+    });
+
+    // 滾輪縮放（攔截避免背景動態牆捲動）
+    backdrop.addEventListener(
+      "wheel",
+      (e) => {
+        if (!lightboxState.open) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+        zoomLightboxBy(factor);
+      },
+      { passive: false },
+    );
+
+    // 點擊照片外區域立即關閉返回貼文牆
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeImageLightbox();
+      }
+    });
+
+    backdrop.appendChild(imgEl);
+    backdrop.appendChild(toolbar);
+    backdrop.appendChild(prevBtn);
+    backdrop.appendChild(nextBtn);
+    document.body.appendChild(backdrop);
+
+    lightboxState.backdrop = backdrop;
+    lightboxState.imgEl = imgEl;
+    lightboxState.counterEl = counterEl;
+    lightboxState.scaleEl = scaleEl;
+    lightboxState.prevBtn = prevBtn;
+    lightboxState.nextBtn = nextBtn;
+    lightboxState.openLinkBtn = openLinkBtn;
+    return backdrop;
+  }
+
+  function ensureZoomTriggerButton() {
+    if (lightboxState.zoomBtn && lightboxState.zoomBtn.isConnected) return lightboxState.zoomBtn;
+    if (!document.body) return null;
+    const btn = document.createElement("button");
+    btn.id = "ffe-img-zoom-btn";
+    btn.type = "button";
+    btn.setAttribute("data-ffe-ui", "1");
+    btn.textContent = "🔍";
+    btn.title = "全畫面檢視圖片 / Fullscreen image preview";
+    Object.assign(btn.style, {
+      position: "fixed",
+      left: "0px",
+      top: "0px",
+      width: "30px",
+      height: "30px",
+      borderRadius: "8px",
+      border: "1px solid #CBD5E0",
+      background: "rgba(247, 248, 250, 0.92)",
+      color: "#2D3748",
+      fontSize: "14px",
+      cursor: "pointer",
+      display: "none",
+      alignItems: "center",
+      justifyContent: "center",
+      boxShadow: "0 2px 8px rgba(30, 41, 59, 0.2)",
+      zIndex: ZOOM_BTN_ZINDEX,
+      padding: "0",
+    });
+    btn.addEventListener(
+      "click",
+      (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+        const target = lightboxState.zoomBtnTarget;
+        hideZoomTriggerButton();
+        if (target && target.isConnected) openImageLightboxFor(target);
+      },
+      true,
+    );
+    document.body.appendChild(btn);
+    lightboxState.zoomBtn = btn;
+    return btn;
+  }
+
+  function openImageLightboxFor(targetImg) {
+    if (!state.isActivePage || !state.buttons.imageLightbox) return false;
+    if (!targetImg || !isEligiblePostImage(targetImg)) return false;
+    clearLightboxHoverTimer();
+    hideZoomTriggerButton();
+    if (typeof hideVideoSeekBar === "function") hideVideoSeekBar();
+    const { items, activeIdx } = collectPostImages(targetImg);
+    if (!items.length) return false;
+    const backdrop = ensureLightboxDom();
+    if (!backdrop) return false;
+    lightboxState.items = items;
+    lightboxState.index = activeIdx;
+    lightboxState.open = true;
+    backdrop.style.display = "flex";
+    renderLightboxSlide();
+    return true;
+  }
+
+  function handleImageLightboxPointerMove(e) {
+    if (!state.isActivePage || !state.buttons.imageLightbox || lightboxState.open) return;
+    if (state.scrolling || performance.now() - state.scrollT < 250) {
+      clearLightboxHoverTimer();
+      hideZoomTriggerButton();
+      return;
+    }
+    const mode = state.settings.imageLightboxMode ? state.settings.imageLightboxMode : "hover400";
+    const x = e.clientX;
+    const y = e.clientY;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    lightboxState.lastPointerX = x;
+    lightboxState.lastPointerY = y;
+
+    if (lightboxState.zoomBtn && (e.target === lightboxState.zoomBtn || lightboxState.zoomBtn.contains(e.target))) {
+      return;
+    }
+
+    let img = null;
+    if (e.target && e.target.tagName === "IMG") {
+      img = e.target;
+    } else if (typeof document.elementsFromPoint === "function") {
+      const stack = document.elementsFromPoint(x, y);
+      for (let i = 0; i < stack.length; i++) {
+        const el = stack[i];
+        if (el.tagName === "VIDEO") break;
+        if (el.tagName === "IMG" && isEligiblePostImage(el)) {
+          img = el;
+          break;
+        }
+      }
+    }
+
+    if (!img || !isEligiblePostImage(img)) {
+      clearLightboxHoverTimer();
+      hideZoomTriggerButton();
+      return;
+    }
+
+    // 剛關閉同一張圖 600ms 內不立刻重開，避免關閉瞬間馬上又彈出
+    const src = getImageSourceUrl(img);
+    if (src && src === lightboxState.lastClosedSrc && performance.now() - lightboxState.lastClosedAt < 600) {
+      return;
+    }
+
+    if (mode === "button") {
+      const btn = ensureZoomTriggerButton();
+      if (btn) {
+        const r = img.getBoundingClientRect();
+        btn.style.left = `${Math.round(Math.max(6, r.right - 36))}px`;
+        btn.style.top = `${Math.round(Math.max(6, r.top + 6))}px`;
+        btn.style.display = "flex";
+        lightboxState.zoomBtnTarget = img;
+      }
+      return;
+    }
+
+    hideZoomTriggerButton();
+    if (mode === "shift" && !e.shiftKey) {
+      clearLightboxHoverTimer();
+      return;
+    }
+
+    const delayMs = mode === "hover700" ? 700 : mode === "shift" ? 120 : 400;
+    if (lightboxState.hoverCandidate === img && lightboxState.hoverTimer) return;
+    clearLightboxHoverTimer();
+    lightboxState.hoverCandidate = img;
+    lightboxState.hoverTimer = setTimeout(() => {
+      lightboxState.hoverTimer = 0;
+      const cand = lightboxState.hoverCandidate;
+      lightboxState.hoverCandidate = null;
+      if (!cand || !cand.isConnected || state.scrolling || lightboxState.open) return;
+      if (!state.buttons.imageLightbox) return;
+      const r = cand.getBoundingClientRect();
+      const px = lightboxState.lastPointerX;
+      const py = lightboxState.lastPointerY;
+      if (px < r.left || px > r.right || py < r.top || py > r.bottom) return;
+      openImageLightboxFor(cand);
+    }, delayMs);
+  }
+
+  function handleImageLightboxScroll() {
+    if (!lightboxState.open) {
+      clearLightboxHoverTimer();
+      hideZoomTriggerButton();
+    }
+  }
+
+  function handleImageLightboxKeydown(e) {
+    if (!lightboxState.open) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+      closeImageLightbox();
+      return;
+    }
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+      stepLightboxSlide(-1);
+      return;
+    }
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+      stepLightboxSlide(1);
+      return;
+    }
+    if (e.key === "+" || e.key === "=") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+      zoomLightboxBy(1.2);
+      return;
+    }
+    if (e.key === "-" || e.key === "_") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+      zoomLightboxBy(1 / 1.2);
+      return;
+    }
+    if (e.key === "0") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+      resetLightboxView();
+      return;
+    }
+    if (e.key === "r" || e.key === "R") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+      lightboxState.rotation = (lightboxState.rotation + 90) % 360;
+      applyLightboxTransform();
+    }
+  }
+
+  function teardownImageLightbox() {
+    closeImageLightbox();
+    hideZoomTriggerButton();
+    if (lightboxState.backdrop && lightboxState.backdrop.isConnected) {
+      lightboxState.backdrop.remove();
+    }
+    if (lightboxState.zoomBtn && lightboxState.zoomBtn.isConnected) {
+      lightboxState.zoomBtn.remove();
+    }
+    lightboxState.backdrop = null;
+    lightboxState.imgEl = null;
+    lightboxState.counterEl = null;
+    lightboxState.scaleEl = null;
+    lightboxState.prevBtn = null;
+    lightboxState.nextBtn = null;
+    lightboxState.openLinkBtn = null;
+    lightboxState.zoomBtn = null;
+    lightboxState.zoomBtnTarget = null;
+  }
+
   /* === MODULE: src/modules/content_filter.js === */
   const META_AI_RE = /(Meta AI|由 AI 生成|AI 資訊|AI info|向 Meta AI 提問|Ask Meta AI|試用 Meta AI|Try Meta AI)/i;
   const PYMK_RE = /^(你可能認識的人|你可能认识的人|People you may know)$/i;
@@ -3547,8 +4271,14 @@ function handleCommentSortHotkey(e) {
       return {
         ariaLabel: "FB Feed Enhancer 進階設定",
         title: "⚙️ FB 動態牆增強器 — 進階設定",
-        subtitle: "v2.5.1 控制中心｜所有設定即時生效並自動儲存",
+        subtitle: "v2.6.0 控制中心｜所有設定即時生效並自動儲存",
         closeTitle: "關閉設定視窗",
+        lightboxModeLabel: "圖片幻燈片觸發方式",
+        lightboxModeDesc: "在貼文附圖上觸發全畫面無裁切檢視（支援滾輪縮放、拖曳平移、←/→ 切圖、點圖外或 ESC 關閉）",
+        optHover400: "懸停 400ms 自動展開（預設）",
+        optHover700: "懸停 700ms 自動展開（防誤觸）",
+        optShift: "按住 Shift + 懸停展開",
+        optButton: "僅點擊圖片右上角 🔍 按鈕",
         commentSectionTitle: "留言排序偏好與快捷鍵",
         commentSortLabel: "預設留言排序目標",
         commentSortDesc: "燈箱內按 Insert 觸發偏好排序，Ctrl+Insert 反轉切換（所有留言 ↔ 最新留言）",
@@ -3570,6 +4300,7 @@ function handleCommentSortHotkey(e) {
               { key: "hoverPlayVideo", label: "動態牆影片懸浮播放（僅限影片畫面區塊）", desc: "Feed 動態牆影片與內嵌 Reels/Watch 預設不自動播放，滑鼠移入影片畫面時有聲播放、移開暫停" },
               { key: "videoHotkeys", label: "影片進度與倍速快捷鍵", desc: "播放影片時按 ←/→ 快退/快進 5 秒、[/] 即時調整倍速（自動避開輸入框）" },
               { key: "videoSeekBar", label: "影片／Reels 底部可點擊進度條", desc: "於播放或懸浮中的影片底部顯示可點擊／拖曳進度條與時間預覽（點擊不觸發暫停）" },
+              { key: "imageLightbox", label: "貼文圖片懸浮全畫面幻燈片", desc: "懸停貼文附圖無裁切全畫面預覽（小圖維持 1:1 原圖），支援滾輪縮放、←/→ 切換多圖與點擊圖外關閉" },
               { key: "reelPauseOnEnd", label: "所有影片播完自動暫停（取消循環）", desc: "動態牆影片、Reels 與 Watch 播放至結尾時自動暫停，避免重複循環洗腦" },
               { key: "reelsTitleHide", label: "Reels 播放時自動隱藏標題遮罩", desc: "播放 Reels 時淡出標題文字，暫停或移入滑鼠時恢復" },
               { key: "cleanRightRail", label: "隱藏右側欄（贊助／聯絡人／群聊）", desc: "移除右側欄區塊，釋放橫向瀏覽空間" },
@@ -3601,8 +4332,14 @@ function handleCommentSortHotkey(e) {
     return {
       ariaLabel: "FB Feed Enhancer Advanced Settings",
       title: "⚙️ Facebook Feed Enhancer — Settings",
-      subtitle: "v2.5.1 Control Center | Changes apply immediately and auto-save",
+      subtitle: "v2.6.0 Control Center | Changes apply immediately and auto-save",
       closeTitle: "Close settings",
+      lightboxModeLabel: "Image Lightbox Trigger Mode",
+      lightboxModeDesc: "Fullscreen uncropped image preview with wheel zoom, pan, ←/→ slide navigation & click-outside/ESC close",
+      optHover400: "Hover 400ms auto-open (Default)",
+      optHover700: "Hover 700ms auto-open (Anti-accidental)",
+      optShift: "Hold Shift + Hover",
+      optButton: "Click top-right 🔍 button only",
       commentSectionTitle: "Comment Sorting & Hotkeys",
       commentSortLabel: "Default comment sort target",
       commentSortDesc: "Press Insert inside a post dialog to trigger preferred sort, or Ctrl+Insert to toggle (All ↔ Newest)",
@@ -3624,6 +4361,7 @@ function handleCommentSortHotkey(e) {
             { key: "hoverPlayVideo", label: "Feed video hover-to-play (video frame only)", desc: "Prevents Feed & embedded Reels/Watch autoplay; plays with sound on video frame hover and pauses on leave" },
             { key: "videoHotkeys", label: "Video seek & speed hotkeys", desc: "Press ←/→ to seek 5s, [/] to adjust speed (ignores text inputs)" },
             { key: "videoSeekBar", label: "Clickable bottom seek bar for Videos & Reels", desc: "Shows a clickable & draggable progress bar with time preview at the bottom of playing/hovered videos" },
+            { key: "imageLightbox", label: "Post image hover fullscreen lightbox", desc: "Uncropped fullscreen preview (1:1 for small images) with wheel zoom, ←/→ multi-photo switch & click-outside close" },
             { key: "reelPauseOnEnd", label: "Pause all videos at end instead of looping", desc: "Automatically pauses Feed videos, Reels & Watch when reaching the end" },
             { key: "reelsTitleHide", label: "Auto-hide Reels title overlay during playback", desc: "Fades out Reels caption text while playing; restores on pause or hover" },
             { key: "cleanRightRail", label: "Hide Right Rail (Sponsored / Contacts / Chats)", desc: "Removes the right sidebar to maximize feed width" },
@@ -3669,6 +4407,8 @@ function handleCommentSortHotkey(e) {
       updateCategoryDots();
     } else if (key === "videoSeekBar") {
       if (typeof syncVideoSeekBar === "function") syncVideoSeekBar();
+    } else if (key === "imageLightbox") {
+      if (!state.buttons.imageLightbox && typeof teardownImageLightbox === "function") teardownImageLightbox();
     } else if (key === "reelPauseOnEnd") {
       const btn = document.getElementById("ffe-btn-reel-pause");
       if (btn) updateButtonStyle(btn, state.buttons.reelPauseOnEnd);
@@ -3695,6 +4435,7 @@ function handleCommentSortHotkey(e) {
       hoverPlayVideo: false,
       videoHotkeys: true,
       videoSeekBar: true,
+      imageLightbox: true,
       reelPauseOnEnd: false,
       reelsTitleHide: true,
       cleanRightRail: false,
@@ -3713,12 +4454,15 @@ function handleCommentSortHotkey(e) {
     }
     state.settings.commentSortMode = "all";
     GM_setValue("commentSortMode", "all");
+    state.settings.imageLightboxMode = "hover400";
+    GM_setValue("imageLightboxMode", "hover400");
     state.settings.keywordBlacklist = "";
     GM_setValue("keywordBlacklist", "");
 
     applyCleanerCSS();
     if (!state.buttons.reelsTitleHide) clearAllReelPlayingStates();
     if (typeof syncVideoSeekBar === "function") syncVideoSeekBar();
+    if (typeof closeImageLightbox === "function") closeImageLightbox();
     applyExtraContentFilters();
     if (state.buttons.sanitizeLinks && document.body) sanitizeLinksInRoot(document.body);
     syncSettingsModalValues();
@@ -3737,6 +4481,11 @@ function handleCommentSortHotkey(e) {
     const sortSelect = modal.querySelector("#ffe-comment-sort-mode");
     if (sortSelect) {
       sortSelect.value = state.settings.commentSortMode === "newest" ? "newest" : "all";
+    }
+    const lbSelect = modal.querySelector("#ffe-image-lightbox-mode");
+    if (lbSelect) {
+      const m = state.settings.imageLightboxMode;
+      lbSelect.value = (m === "hover700" || m === "shift" || m === "button") ? m : "hover400";
     }
     const kwTextarea = modal.querySelector("#ffe-keyword-blacklist");
     if (kwTextarea) {
@@ -3882,6 +4631,50 @@ function handleCommentSortHotkey(e) {
     sortRow.appendChild(sortInfo);
     sortRow.appendChild(sortSelect);
     commentSec.appendChild(sortRow);
+
+    // 圖片幻燈片觸發模式下拉
+    const lbRow = document.createElement("div");
+    lbRow.className = "ffe-setting-row";
+    const lbInfo = document.createElement("div");
+    lbInfo.className = "ffe-setting-info";
+    const lbLabel = document.createElement("div");
+    lbLabel.className = "ffe-setting-label";
+    lbLabel.textContent = t.lightboxModeLabel;
+    const lbDesc = document.createElement("div");
+    lbDesc.className = "ffe-setting-desc";
+    lbDesc.textContent = t.lightboxModeDesc;
+    lbInfo.appendChild(lbLabel);
+    lbInfo.appendChild(lbDesc);
+
+    const lbSelect = document.createElement("select");
+    lbSelect.id = "ffe-image-lightbox-mode";
+    lbSelect.className = "ffe-select";
+    const lbOpts = [
+      ["hover400", t.optHover400],
+      ["hover700", t.optHover700],
+      ["shift", t.optShift],
+      ["button", t.optButton],
+    ];
+    for (let i = 0; i < lbOpts.length; i++) {
+      const opt = document.createElement("option");
+      opt.value = lbOpts[i][0];
+      opt.textContent = lbOpts[i][1];
+      lbSelect.appendChild(opt);
+    }
+    const curLbMode = state.settings.imageLightboxMode;
+    lbSelect.value = (curLbMode === "hover700" || curLbMode === "shift" || curLbMode === "button") ? curLbMode : "hover400";
+    registerEventListener(lbSelect, "change", () => {
+      const v = lbSelect.value;
+      const safe = (v === "hover700" || v === "shift" || v === "button") ? v : "hover400";
+      state.settings.imageLightboxMode = safe;
+      GM_setValue("imageLightboxMode", safe);
+      if (typeof hideZoomTriggerButton === "function") hideZoomTriggerButton();
+      if (typeof clearLightboxHoverTimer === "function") clearLightboxHoverTimer();
+    });
+    lbRow.appendChild(lbInfo);
+    lbRow.appendChild(lbSelect);
+    commentSec.appendChild(lbRow);
+
     body.appendChild(commentSec);
 
     // 關鍵字黑名單輸入區
@@ -4562,6 +5355,7 @@ function handleCommentSortHotkey(e) {
     invalidateRects();
     if (resources.styleTag) resources.styleTag.disabled = true;
     if (typeof teardownVideoSeekBar === "function") teardownVideoSeekBar();
+    if (typeof teardownImageLightbox === "function") teardownImageLightbox();
     setPanelVisibility(false);
     invalidateCache();
   }
@@ -4573,6 +5367,7 @@ function handleCommentSortHotkey(e) {
     // 路由切換或由影片頁返回動態牆時，強制全域停播所有非 PiP 影片並清空手動鎖定
     if (typeof pauseAllVideos === "function") pauseAllVideos(null, true);
     if (typeof hideVideoSeekBar === "function") hideVideoSeekBar();
+    if (typeof closeImageLightbox === "function") closeImageLightbox();
     const path = window.location.pathname;
     const pathChanged = path !== state.lastPath;
     state.lastPath = path;
@@ -4603,6 +5398,7 @@ function handleCommentSortHotkey(e) {
   function onVisibility() {
     if (isDocumentTrulyHidden()) {
       if (typeof pauseAllVideos === "function") pauseAllVideos(null, true);
+      if (typeof closeImageLightbox === "function") closeImageLightbox();
       return;
     }
     if (window.location.href !== state.lastHref) {
@@ -4680,6 +5476,7 @@ function handleCommentSortHotkey(e) {
     registerEventListener(window, "scroll", markScroll, { passive: true, capture: true });
     registerEventListener(window, "scroll", handleScrollUpRecovery, { passive: true, capture: true });
     registerEventListener(window, "scroll", handleHoverVideoScroll, { passive: true, capture: true });
+    registerEventListener(window, "scroll", handleImageLightboxScroll, { passive: true, capture: true });
     if (HAS_SCROLL_END) {
       registerEventListener(window, "scrollend", markScrollEnd, { passive: true, capture: true });
       registerEventListener(window, "scrollend", handleHoverVideoScroll, { passive: true, capture: true });
@@ -4688,6 +5485,7 @@ function handleCommentSortHotkey(e) {
     registerEventListener(document, "pointerdown", markUserInteracted, { passive: true, capture: true });
     registerEventListener(document, "pointermove", handleHoverVideoPointerMove, { passive: true });
     registerEventListener(document, "pointermove", handleSeekBarPointerMove, { passive: true });
+    registerEventListener(document, "pointermove", handleImageLightboxPointerMove, { passive: true });
     registerEventListener(document.documentElement, "mouseleave", handleDocumentMouseLeave, { passive: true });
     registerEventListener(window, "blur", handleWindowBlurStop, { passive: true });
     registerEventListener(document, "click", onClick, { passive: true });
@@ -4697,6 +5495,7 @@ function handleCommentSortHotkey(e) {
     registerEventListener(document, "mousedown", handleLinkClickSanitize, { passive: true, capture: true });
     registerEventListener(document, "focusin", handleLinkClickSanitize, { passive: true, capture: true });
     registerEventListener(document, "keydown", handleCommentSortHotkey);
+    registerEventListener(window, "keydown", handleImageLightboxKeydown, { capture: true });
     registerEventListener(window, "keydown", handleMediaHotkeys, { capture: true });
     registerEventListener(window, "keydown", handleGlobalStopKeydown, { capture: true });
     registerEventListener(document, "play", handleVideoPlay, { passive: true, capture: true });

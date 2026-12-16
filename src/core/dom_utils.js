@@ -57,7 +57,7 @@ function getActiveFbDialogs() {
   const active = [];
   for (let i = 0; i < dialogs.length; i++) {
     const d = dialogs[i];
-    if (!d.isConnected || d.id === "ffe-settings-modal") continue;
+    if (!d.isConnected || d.id === "ffe-settings-modal" || d.id === "ffe-image-lightbox" || d.hasAttribute("data-ffe-ui")) continue;
     if (d.hasAttribute("data-ffe-login-wall") || d.getAttribute("aria-hidden") === "true") continue;
     if (d.closest('[aria-hidden="true"], [inert]')) continue;
     const st = window.getComputedStyle(d);
@@ -103,7 +103,7 @@ function isPostSeeMore(el) {
   if (isHiddenOrInert(el) || isNavigationLinkElement(el)) return false;
   if (inCommentScope(el)) return false;
   if (el.closest(CONFIG.POST_HEADER_SELECTOR)) return false;
-  if (el.closest(".ww-rail, .ffe-drawer, #ffe-settings-modal")) return false;
+  if (el.closest(".ww-rail, .ffe-drawer, #ffe-settings-modal, #ffe-image-lightbox, #ffe-img-zoom-btn")) return false;
   const txt = (el.textContent || "").trim();
   if (!txt || txt.length > 20 || !SEE_MORE_TEXT_RE.test(txt)) return false;
   if (el.closest(CONFIG.STORY_MSG_SELECTOR)) return true;

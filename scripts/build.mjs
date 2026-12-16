@@ -20,6 +20,7 @@ const MODULE_ORDER = [
   "modules/reels_title_hide.js",
   "modules/hover_video.js",
   "modules/media_controls.js",
+  "modules/image_lightbox.js",
   "modules/content_filter.js",
   "modules/comments_control.js",
   "modules/feed_engine.js",

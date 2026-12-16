@@ -1,5 +1,19 @@
 # Changelog
 
+## v2.6.0 (2026-12-16)
+
+### Added
+- **貼文圖片懸浮全畫面幻燈片預覽（`src/modules/image_lightbox.js`）**：
+  - 滑鼠懸停貼文附圖自動展開全畫面無裁切預覽（大於視口滿版適配、小於滿版時維持 1:1 原始解析度不硬拉模糊），完全零外部網路請求。
+  - 支援滑鼠滾輪縮放（`0.5x~5.0x`，鎖定背景動態牆不捲動）、放大狀態按住拖曳平移、雙擊重置、頂部淺色控制膠囊（`2 / 4` 計數、縮放 `%`、`⟲ 旋轉 90°`、`1:1` 重置、`🔗 原相片頁`、`✕` 關閉）。
+  - 自動收集同則貼文內所有有效附圖支援左右箭頭與 `←`/`→` 切換（嚴格過濾頭像、留言區小圖、Emoji 與被過濾廣告貼文）；點擊照片外空白區或按 `ESC` 立即返回貼文牆。
+  - 提供 4 種防誤觸觸發模式於雙語進階設定彈窗切換：`懸停 400ms 自動展開（預設）`、`懸停 700ms`、`按住 Shift + 懸停`、`僅點擊右上角 🔍 鈕`。
+
+### Fixed
+- **跨模組防衝突隔離**：
+  - `dom_utils.js` 之 `getActiveFbDialogs()` 與 `isPostSeeMore()` 明確排除 `#ffe-image-lightbox`、`#ffe-img-zoom-btn` 與 `data-ffe-ui`，避免被誤判為 FB 原生貼文燈箱。
+  - `main.js` 將 `handleImageLightboxKeydown` 註冊於 `handleMediaHotkeys` 與 `handleGlobalStopKeydown` 之前，幻燈片開啟時獨佔 `ESC`／`←`／`→` 快捷鍵且自動隱藏底部影片進度條。
+
 ## v2.5.1 (2026-12-16)
 
 ### Fixed
