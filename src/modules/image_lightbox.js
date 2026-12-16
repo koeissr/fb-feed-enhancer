@@ -1,6 +1,13 @@
-  /* === 貼文圖片懸浮全畫面幻燈片預覽與縮放切換 (v2.6.0) === */
+  /* === 貼文圖片／影片懸浮全畫面幻燈片預覽與縮放切換 (v2.7.0) === */
   const LIGHTBOX_ZINDEX = "2147483500";
   const ZOOM_BTN_ZINDEX = "2147483100";
+  const LIGHTBOX_DELAY_MIN = 400;
+  const LIGHTBOX_DELAY_MAX = 1200;
+  const LIGHTBOX_DELAY_STEP = 200;
+  const LIGHTBOX_DEFAULT_DELAY = 600;
+  const LIGHTBOX_EXIT_DELAY = 600;
+  const UPPER_LAYER_SELECTOR = '[role="dialog"], [role="menu"], [role="banner"], [role="navigation"], [aria-label*="聊天"], [aria-label*="Messenger"], [aria-label*="通知"], [aria-label*="Notifications"], .ffe-drawer, .ww-rail, #ffe-settings-modal';
+
   const lightboxState = {
     open: false,
     items: [],
@@ -17,16 +24,27 @@
     originTy: 0,
     hoverTimer: 0,
     hoverCandidate: null,
+    exitTimer: 0,
+    exitAnchorX: -1,
+    exitAnchorY: -1,
     lastPointerX: 0,
     lastPointerY: 0,
+    stillAnchorX: -1,
+    stillAnchorY: -1,
     lastClosedAt: 0,
-    lastClosedSrc: "",
+    lastClosedKey: "",
+    activeVideoPortal: null,
     backdrop: null,
+    stageEl: null,
     imgEl: null,
     counterEl: null,
     scaleEl: null,
+    bottomNavEl: null,
     prevBtn: null,
     nextBtn: null,
+    rotateBtn: null,
+    resetBtn: null,
+    pipBtn: null,
     openLinkBtn: null,
     zoomBtn: null,
     zoomBtnTarget: null,
@@ -36,12 +54,26 @@
     return !!lightboxState.open;
   }
 
+  function clampLightboxDelay(val) {
+    const num = Number(val);
+    if (!Number.isFinite(num)) return LIGHTBOX_DEFAULT_DELAY;
+    const stepped = Math.round(num / LIGHTBOX_DELAY_STEP) * LIGHTBOX_DELAY_STEP;
+    return Math.max(LIGHTBOX_DELAY_MIN, Math.min(LIGHTBOX_DELAY_MAX, stepped));
+  }
+
   function clearLightboxHoverTimer() {
     if (lightboxState.hoverTimer) {
       clearTimeout(lightboxState.hoverTimer);
       lightboxState.hoverTimer = 0;
     }
     lightboxState.hoverCandidate = null;
+  }
+
+  function clearLightboxExitTimer() {
+    if (lightboxState.exitTimer) {
+      clearTimeout(lightboxState.exitTimer);
+      lightboxState.exitTimer = 0;
+    }
   }
 
   function hideZoomTriggerButton() {
@@ -57,6 +89,39 @@
     if (cur) return cur;
     const raw = img.getAttribute("src");
     return typeof raw === "string" ? raw.trim() : "";
+  }
+
+  function isOpaqueBackgroundColor(bg) {
+    if (!bg || bg === "transparent" || bg === "rgba(0, 0, 0, 0)") return false;
+    const m = /^rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+(?:\s*,\s*([0-9.]+))?\s*\)$/i.exec(bg.trim());
+    if (!m) return false;
+    if (m[1] === undefined) return true;
+    return parseFloat(m[1]) > 0.08;
+  }
+
+  function isSettingsOrDrawerBlocking() {
+    const modal = resources.settingsModal || document.getElementById("ffe-settings-modal");
+    if (modal && modal.isConnected && modal.classList.contains("ffe-modal-open")) return true;
+    return false;
+  }
+
+  function isOccludedByUpperLayer(x, y, targetEl) {
+    if (isSettingsOrDrawerBlocking()) return true;
+    if (typeof document.elementsFromPoint !== "function") return false;
+    const stack = document.elementsFromPoint(x, y);
+    for (let i = 0; i < stack.length; i++) {
+      const el = stack[i];
+      if (!el || el === document.body || el === document.documentElement) break;
+      if (el === targetEl || el.contains(targetEl) || targetEl.contains(el)) break;
+      if (el.id === "ffe-img-zoom-btn") continue;
+      const upperHost = el.closest ? el.closest(UPPER_LAYER_SELECTOR) : null;
+      if (upperHost && !upperHost.contains(targetEl)) return true;
+      const cs = window.getComputedStyle(el);
+      if (cs.pointerEvents !== "none" && isOpaqueBackgroundColor(cs.backgroundColor)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   function isEligiblePostImage(img) {
@@ -76,8 +141,23 @@
     return true;
   }
 
-  function getPhotoLinkForImage(img) {
-    const a = img.closest ? img.closest("a[href]") : null;
+  function isEligiblePostVideo(video) {
+    if (!video || video.tagName !== "VIDEO" || !video.isConnected) return false;
+    if (document.pictureInPictureElement === video) return false;
+    if (typeof isBlockedOrHiddenVideo === "function" && isBlockedOrHiddenVideo(video)) return false;
+    if (video.closest(".ww-rail, .ffe-drawer, #ffe-settings-modal, #ffe-image-lightbox, #ffe-img-zoom-btn")) return false;
+    if (video.closest('[data-ffe-filtered="1"], [aria-hidden="true"], [inert]')) return false;
+    if (video.closest("[data-commentid]")) return false;
+    if (video.closest('[data-type="hscroll-child"]')) return false;
+    const st = window.getComputedStyle(video);
+    if (st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity) === 0) return false;
+    const r = video.getBoundingClientRect();
+    if (r.width < 120 || r.height < 90) return false;
+    return true;
+  }
+
+  function getMediaLinkForElement(el) {
+    const a = el && el.closest ? el.closest("a[href]") : null;
     if (!a) return "";
     const raw = a.getAttribute("href");
     if (!raw || raw.startsWith("#") || raw.startsWith("javascript:")) return "";
@@ -91,47 +171,141 @@
     return raw;
   }
 
-  function collectPostImages(targetImg) {
+  function collectPostMedia(targetEl) {
     const postRoot =
-      targetImg.closest('[role="article"]') ||
-      targetImg.closest("[aria-posinset]") ||
-      targetImg.closest("[data-store-id]") ||
-      targetImg.parentElement;
-    const imgs = postRoot && postRoot.querySelectorAll ? postRoot.querySelectorAll("img") : [targetImg];
+      targetEl.closest('[role="article"]') ||
+      targetEl.closest("[aria-posinset]") ||
+      targetEl.closest("[data-store-id]") ||
+      targetEl.parentElement;
+    const nodes = postRoot && postRoot.querySelectorAll ? postRoot.querySelectorAll("img, video") : [targetEl];
     const items = [];
     const seen = new Set();
     let activeIdx = 0;
 
-    for (let i = 0; i < imgs.length; i++) {
-      const el = imgs[i];
-      if (el !== targetImg && !isEligiblePostImage(el)) continue;
-      const src = getImageSourceUrl(el);
-      if (!src || seen.has(src)) continue;
-      seen.add(src);
-      if (el === targetImg) activeIdx = items.length;
-      items.push({
-        src,
-        link: getPhotoLinkForImage(el),
-        natW: el.naturalWidth > 0 ? el.naturalWidth : 0,
-        natH: el.naturalHeight > 0 ? el.naturalHeight : 0,
-        alt: el.getAttribute("alt") ? el.getAttribute("alt") : "",
-      });
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
+      if (el.tagName === "IMG") {
+        if (el !== targetEl && !isEligiblePostImage(el)) continue;
+        const src = getImageSourceUrl(el);
+        if (!src || seen.has(`img:${src}`)) continue;
+        seen.add(`img:${src}`);
+        if (el === targetEl) activeIdx = items.length;
+        items.push({
+          type: "image",
+          key: `img:${src}`,
+          src,
+          link: getMediaLinkForElement(el),
+          natW: el.naturalWidth > 0 ? el.naturalWidth : 0,
+          natH: el.naturalHeight > 0 ? el.naturalHeight : 0,
+          alt: el.getAttribute("alt") ? el.getAttribute("alt") : "",
+        });
+      } else if (el.tagName === "VIDEO") {
+        if (el !== targetEl && !isEligiblePostVideo(el)) continue;
+        if (seen.has(el)) continue;
+        seen.add(el);
+        if (el === targetEl) activeIdx = items.length;
+        items.push({
+          type: "video",
+          key: el.currentSrc ? `vid:${el.currentSrc}` : `vid:${i}`,
+          videoEl: el,
+          link: getMediaLinkForElement(el),
+        });
+      }
     }
 
     if (!items.length) {
-      const src = getImageSourceUrl(targetImg);
-      if (src) {
-        items.push({
-          src,
-          link: getPhotoLinkForImage(targetImg),
-          natW: targetImg.naturalWidth > 0 ? targetImg.naturalWidth : 0,
-          natH: targetImg.naturalHeight > 0 ? targetImg.naturalHeight : 0,
-          alt: targetImg.getAttribute("alt") ? targetImg.getAttribute("alt") : "",
-        });
+      if (targetEl.tagName === "VIDEO") {
+        items.push({ type: "video", key: "vid:0", videoEl: targetEl, link: getMediaLinkForElement(targetEl) });
+      } else {
+        const src = getImageSourceUrl(targetEl);
+        if (src) {
+          items.push({
+            type: "image",
+            key: `img:${src}`,
+            src,
+            link: getMediaLinkForElement(targetEl),
+            natW: targetEl.naturalWidth > 0 ? targetEl.naturalWidth : 0,
+            natH: targetEl.naturalHeight > 0 ? targetEl.naturalHeight : 0,
+            alt: targetEl.getAttribute("alt") ? targetEl.getAttribute("alt") : "",
+          });
+        }
       }
       activeIdx = 0;
     }
     return { items, activeIdx };
+  }
+
+  function restorePortalVideo(shouldPause) {
+    const portal = lightboxState.activeVideoPortal;
+    if (!portal) return;
+    lightboxState.activeVideoPortal = null;
+    const { video, placeholder, origStyle, origControls } = portal;
+    try {
+      if (shouldPause && video && !video.paused && document.pictureInPictureElement !== video) {
+        video.pause();
+      }
+      if (typeof manualPlayingVideos !== "undefined" && video) {
+        manualPlayingVideos.delete(video);
+      }
+      if (video) {
+        video.style.cssText = origStyle;
+        video.controls = origControls;
+        if (placeholder && placeholder.parentNode) {
+          placeholder.parentNode.insertBefore(video, placeholder);
+        }
+      }
+    } catch {}
+    try {
+      if (placeholder && placeholder.parentNode) {
+        placeholder.parentNode.removeChild(placeholder);
+      }
+    } catch {}
+  }
+
+  function mountPortalVideo(video) {
+    if (!video || !video.isConnected || !lightboxState.stageEl) return;
+    restorePortalVideo(true);
+    const parent = video.parentNode;
+    if (!parent) return;
+    const rect = video.getBoundingClientRect();
+    const placeholder = document.createElement("div");
+    placeholder.setAttribute("data-ffe-video-placeholder", "1");
+    placeholder.style.width = `${Math.max(1, Math.round(rect.width))}px`;
+    placeholder.style.height = `${Math.max(1, Math.round(rect.height))}px`;
+    placeholder.style.visibility = "hidden";
+    placeholder.style.pointerEvents = "none";
+
+    const origStyle = video.style.cssText;
+    const origControls = !!video.controls;
+    parent.insertBefore(placeholder, video);
+
+    lightboxState.activeVideoPortal = { video, placeholder, origStyle, origControls };
+    Object.assign(video.style, {
+      position: "static",
+      maxWidth: "94vw",
+      maxHeight: "82vh",
+      width: "auto",
+      height: "auto",
+      objectFit: "contain",
+      borderRadius: "6px",
+      boxShadow: "0 12px 36px rgba(15, 23, 42, 0.35)",
+      display: "block",
+      background: "#1A202C",
+    });
+    video.controls = true;
+    lightboxState.stageEl.appendChild(video);
+
+    if (typeof manualPlayingVideos !== "undefined") manualPlayingVideos.add(video);
+    if (typeof applyVolumeTo === "function" && state.buttons.volume) applyVolumeTo(video);
+    if (typeof applySpeedTo === "function" && state.buttons.speed) applySpeedTo(video);
+    if (typeof applyReelLoopPolicyTo === "function") applyReelLoopPolicyTo(video);
+    if (typeof unmuteVideoViaNativeButton === "function" && state.buttons.volume) {
+      unmuteVideoViaNativeButton(video);
+    }
+    try {
+      const p = video.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    } catch {}
   }
 
   function applyLightboxTransform() {
@@ -149,9 +323,8 @@
     if (!img) return;
     const natW = img.naturalWidth > 0 ? img.naturalWidth : item.natW;
     const natH = img.naturalHeight > 0 ? img.naturalHeight : item.natH;
-    // 解析度大於視口時全圖滿版無裁切，解析度小於滿版時維持 1:1 原圖尺寸呈現
     img.style.maxWidth = natW > 0 ? `min(94vw, ${natW}px)` : "94vw";
-    img.style.maxHeight = natH > 0 ? `min(86vh, ${natH}px)` : "86vh";
+    img.style.maxHeight = natH > 0 ? `min(84vh, ${natH}px)` : "84vh";
     img.style.width = "auto";
     img.style.height = "auto";
   }
@@ -159,23 +332,37 @@
   function renderLightboxSlide() {
     const item = lightboxState.items[lightboxState.index];
     if (!item || !lightboxState.imgEl) return;
+    restorePortalVideo(true);
+    clearLightboxExitTimer();
     lightboxState.scale = 1;
     lightboxState.rotation = 0;
     lightboxState.tx = 0;
     lightboxState.ty = 0;
+
+    const isVideo = item.type === "video" && item.videoEl;
     const img = lightboxState.imgEl;
-    img.src = item.src;
-    img.alt = item.alt;
-    applyLightboxNaturalSizing(item);
-    applyLightboxTransform();
+    if (isVideo) {
+      img.style.display = "none";
+      img.removeAttribute("src");
+      mountPortalVideo(item.videoEl);
+    } else {
+      img.style.display = "block";
+      img.src = item.src;
+      img.alt = item.alt;
+      applyLightboxNaturalSizing(item);
+      applyLightboxTransform();
+    }
 
     const total = lightboxState.items.length;
     if (lightboxState.counterEl) {
       lightboxState.counterEl.textContent = `${lightboxState.index + 1} / ${total}`;
     }
     const multi = total > 1;
-    if (lightboxState.prevBtn) lightboxState.prevBtn.style.display = multi ? "flex" : "none";
-    if (lightboxState.nextBtn) lightboxState.nextBtn.style.display = multi ? "flex" : "none";
+    if (lightboxState.bottomNavEl) lightboxState.bottomNavEl.style.display = multi ? "flex" : "none";
+    if (lightboxState.scaleEl) lightboxState.scaleEl.style.display = isVideo ? "none" : "inline-block";
+    if (lightboxState.rotateBtn) lightboxState.rotateBtn.style.display = isVideo ? "none" : "inline-flex";
+    if (lightboxState.resetBtn) lightboxState.resetBtn.style.display = isVideo ? "none" : "inline-flex";
+    if (lightboxState.pipBtn) lightboxState.pipBtn.style.display = isVideo ? "inline-flex" : "none";
     if (lightboxState.openLinkBtn) {
       lightboxState.openLinkBtn.style.display = item.link ? "inline-flex" : "none";
     }
@@ -191,6 +378,8 @@
 
   function zoomLightboxBy(factor) {
     if (!lightboxState.open) return;
+    const cur = lightboxState.items[lightboxState.index];
+    if (cur && cur.type === "video") return;
     const next = Math.max(0.5, Math.min(5.0, lightboxState.scale * factor));
     lightboxState.scale = Number(next.toFixed(3));
     if (lightboxState.scale <= 1.01) {
@@ -208,11 +397,13 @@
     applyLightboxTransform();
   }
 
-  function closeImageLightbox() {
+  function closeImageLightbox(keepVideoPlaying) {
     clearLightboxHoverTimer();
+    clearLightboxExitTimer();
+    restorePortalVideo(!keepVideoPlaying);
     const currentItem = lightboxState.items[lightboxState.index];
-    if (currentItem && currentItem.src) {
-      lightboxState.lastClosedSrc = currentItem.src;
+    if (currentItem && currentItem.key) {
+      lightboxState.lastClosedKey = currentItem.key;
       lightboxState.lastClosedAt = performance.now();
     }
     lightboxState.open = false;
@@ -279,8 +470,20 @@
       overflow: "hidden",
     });
 
-    // 頂部淺色系控制膠囊列
+    const stageEl = document.createElement("div");
+    stageEl.setAttribute("data-ffe-lightbox-stage", "1");
+    Object.assign(stageEl.style, {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      maxWidth: "94vw",
+      maxHeight: "84vh",
+      position: "relative",
+    });
+
+    // 頂部淺色系控制膠囊列（含 PiP 整合）
     const toolbar = document.createElement("div");
+    toolbar.setAttribute("data-ffe-lightbox-ui", "1");
     Object.assign(toolbar.style, {
       position: "fixed",
       top: "14px",
@@ -294,7 +497,7 @@
       background: "rgba(247, 248, 250, 0.96)",
       border: "1px solid #CBD5E0",
       boxShadow: "0 6px 20px rgba(30, 41, 59, 0.22)",
-      zIndex: "2",
+      zIndex: "3",
       fontFamily: "system-ui, -apple-system, sans-serif",
     });
 
@@ -321,9 +524,36 @@
       applyLightboxTransform();
     });
     const resetBtn = createLightboxButton("1:1", isZh ? "重設縮放與角度 (0)" : "Reset zoom & rotation (0)", resetLightboxView);
+    const pipBtn = createLightboxButton(
+      isZh ? "🖼️ 子母畫面" : "🖼️ PiP",
+      isZh ? "切換子母畫面 (P)" : "Picture-in-Picture (P)",
+      () => {
+        const cur = lightboxState.items[lightboxState.index];
+        const v = cur && cur.type === "video" ? cur.videoEl : null;
+        if (!v || typeof v.requestPictureInPicture !== "function") return;
+        try {
+          if (v.disablePictureInPicture) v.disablePictureInPicture = false;
+          const p = v.requestPictureInPicture();
+          const onDone = () => {
+            closeImageLightbox(true);
+            if (v.paused) {
+              try {
+                const playRes = v.play();
+                if (playRes && typeof playRes.catch === "function") playRes.catch(() => {});
+              } catch {}
+            }
+          };
+          if (p && typeof p.then === "function") p.then(onDone).catch(() => {});
+          else onDone();
+        } catch {}
+      },
+    );
+    pipBtn.id = "ffe-lightbox-pip-btn";
+    pipBtn.style.display = "none";
+
     const openLinkBtn = createLightboxButton(
-      isZh ? "🔗 原相片頁" : "🔗 Original",
-      isZh ? "於新分頁開啟 FB 原相片頁" : "Open original Facebook photo page",
+      isZh ? "🔗 原頁面" : "🔗 Original",
+      isZh ? "於新分頁開啟 FB 原貼文／相片頁" : "Open original Facebook post/photo page",
       () => {
         const cur = lightboxState.items[lightboxState.index];
         if (cur && cur.link) {
@@ -331,7 +561,7 @@
         }
       },
     );
-    const closeBtn = createLightboxButton("✕", isZh ? "關閉 (ESC)" : "Close (ESC)", closeImageLightbox);
+    const closeBtn = createLightboxButton("✕", isZh ? "關閉 (ESC)" : "Close (ESC)", () => closeImageLightbox(false));
     closeBtn.style.background = "#7D9D8B";
     closeBtn.style.color = "#FFFFFF";
     closeBtn.style.borderColor = "#7D9D8B";
@@ -340,35 +570,59 @@
     toolbar.appendChild(scaleEl);
     toolbar.appendChild(rotateBtn);
     toolbar.appendChild(resetBtn);
+    toolbar.appendChild(pipBtn);
     toolbar.appendChild(openLinkBtn);
     toolbar.appendChild(closeBtn);
     toolbar.addEventListener("click", (e) => e.stopPropagation());
 
-    // 左右切換箭頭
-    const makeNavBtn = (symbol, side, delta, label) => {
+    // 中央下方半透明左右切換膠囊列
+    const bottomNavEl = document.createElement("div");
+    bottomNavEl.id = "ffe-lightbox-bottom-nav";
+    bottomNavEl.setAttribute("data-ffe-lightbox-ui", "1");
+    Object.assign(bottomNavEl.style, {
+      position: "fixed",
+      bottom: "22px",
+      left: "50%",
+      transform: "translateX(-50%)",
+      display: "none",
+      alignItems: "center",
+      gap: "14px",
+      padding: "6px 14px",
+      borderRadius: "999px",
+      background: "rgba(247, 248, 250, 0.72)",
+      border: "1px solid rgba(203, 213, 224, 0.85)",
+      boxShadow: "0 4px 16px rgba(30, 41, 59, 0.22)",
+      backdropFilter: "blur(6px)",
+      zIndex: "3",
+      transition: "background 0.15s ease",
+    });
+    bottomNavEl.addEventListener("pointerenter", () => {
+      bottomNavEl.style.background = "rgba(247, 248, 250, 0.96)";
+    });
+    bottomNavEl.addEventListener("pointerleave", () => {
+      bottomNavEl.style.background = "rgba(247, 248, 250, 0.72)";
+    });
+    bottomNavEl.addEventListener("click", (e) => e.stopPropagation());
+
+    const makeNavBtn = (symbol, delta, label) => {
       const nav = document.createElement("button");
       nav.type = "button";
       nav.textContent = symbol;
       nav.title = label;
       Object.assign(nav.style, {
-        position: "fixed",
-        top: "50%",
-        transform: "translateY(-50%)",
-        [side]: "18px",
-        width: "44px",
-        height: "44px",
+        width: "36px",
+        height: "36px",
         borderRadius: "50%",
         border: "1px solid #CBD5E0",
-        background: "rgba(247, 248, 250, 0.92)",
+        background: "rgba(255, 255, 255, 0.88)",
         color: "#2D3748",
-        fontSize: "20px",
+        fontSize: "18px",
         fontWeight: "700",
         cursor: "pointer",
-        display: "none",
+        display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        boxShadow: "0 4px 14px rgba(30, 41, 59, 0.25)",
-        zIndex: "2",
+        lineHeight: "1",
       });
       nav.addEventListener("click", (e) => {
         e.preventDefault();
@@ -377,8 +631,10 @@
       });
       return nav;
     };
-    const prevBtn = makeNavBtn("‹", "left", -1, isZh ? "上一張 (←)" : "Previous (←)");
-    const nextBtn = makeNavBtn("›", "right", 1, isZh ? "下一張 (→)" : "Next (→)");
+    const prevBtn = makeNavBtn("‹", -1, isZh ? "上一張 (←)" : "Previous (←)");
+    const nextBtn = makeNavBtn("›", 1, isZh ? "下一張 (→)" : "Next (→)");
+    bottomNavEl.appendChild(prevBtn);
+    bottomNavEl.appendChild(nextBtn);
 
     const imgEl = document.createElement("img");
     imgEl.draggable = false;
@@ -394,7 +650,7 @@
 
     imgEl.addEventListener("load", () => {
       const cur = lightboxState.items[lightboxState.index];
-      if (cur) applyLightboxNaturalSizing(cur);
+      if (cur && cur.type === "image") applyLightboxNaturalSizing(cur);
     });
 
     imgEl.addEventListener("dblclick", (e) => {
@@ -470,27 +726,60 @@
       { passive: false },
     );
 
+    // 幻燈片模式中：游標停在媒體與控制列之外空白區靜止 600ms 自動退出
+    backdrop.addEventListener("pointermove", (e) => {
+      if (!lightboxState.open || lightboxState.dragging) {
+        clearLightboxExitTimer();
+        return;
+      }
+      const onBlankArea = e.target === backdrop;
+      if (!onBlankArea) {
+        clearLightboxExitTimer();
+        return;
+      }
+      const x = e.clientX;
+      const y = e.clientY;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      if (lightboxState.exitTimer && Math.hypot(x - lightboxState.exitAnchorX, y - lightboxState.exitAnchorY) <= 3) {
+        return;
+      }
+      clearLightboxExitTimer();
+      lightboxState.exitAnchorX = x;
+      lightboxState.exitAnchorY = y;
+      lightboxState.exitTimer = setTimeout(() => {
+        lightboxState.exitTimer = 0;
+        if (lightboxState.open && !lightboxState.dragging) {
+          closeImageLightbox(false);
+        }
+      }, LIGHTBOX_EXIT_DELAY);
+    });
+
     // 點擊照片外區域立即關閉返回貼文牆
     backdrop.addEventListener("click", (e) => {
       if (e.target === backdrop) {
         e.preventDefault();
         e.stopPropagation();
-        closeImageLightbox();
+        closeImageLightbox(false);
       }
     });
 
-    backdrop.appendChild(imgEl);
+    stageEl.appendChild(imgEl);
+    backdrop.appendChild(stageEl);
     backdrop.appendChild(toolbar);
-    backdrop.appendChild(prevBtn);
-    backdrop.appendChild(nextBtn);
+    backdrop.appendChild(bottomNavEl);
     document.body.appendChild(backdrop);
 
     lightboxState.backdrop = backdrop;
+    lightboxState.stageEl = stageEl;
     lightboxState.imgEl = imgEl;
     lightboxState.counterEl = counterEl;
     lightboxState.scaleEl = scaleEl;
+    lightboxState.bottomNavEl = bottomNavEl;
     lightboxState.prevBtn = prevBtn;
     lightboxState.nextBtn = nextBtn;
+    lightboxState.rotateBtn = rotateBtn;
+    lightboxState.resetBtn = resetBtn;
+    lightboxState.pipBtn = pipBtn;
     lightboxState.openLinkBtn = openLinkBtn;
     return backdrop;
   }
@@ -503,7 +792,7 @@
     btn.type = "button";
     btn.setAttribute("data-ffe-ui", "1");
     btn.textContent = "🔍";
-    btn.title = "全畫面檢視圖片 / Fullscreen image preview";
+    btn.title = "全畫面檢視媒體 / Fullscreen media preview";
     Object.assign(btn.style, {
       position: "fixed",
       left: "0px",
@@ -540,13 +829,16 @@
     return btn;
   }
 
-  function openImageLightboxFor(targetImg) {
+  function openImageLightboxFor(targetEl) {
     if (!state.isActivePage || !state.buttons.imageLightbox) return false;
-    if (!targetImg || !isEligiblePostImage(targetImg)) return false;
+    const isImg = targetEl && targetEl.tagName === "IMG" && isEligiblePostImage(targetEl);
+    const isVid = targetEl && targetEl.tagName === "VIDEO" && isEligiblePostVideo(targetEl);
+    if (!isImg && !isVid) return false;
     clearLightboxHoverTimer();
+    clearLightboxExitTimer();
     hideZoomTriggerButton();
     if (typeof hideVideoSeekBar === "function") hideVideoSeekBar();
-    const { items, activeIdx } = collectPostImages(targetImg);
+    const { items, activeIdx } = collectPostMedia(targetEl);
     if (!items.length) return false;
     const backdrop = ensureLightboxDom();
     if (!backdrop) return false;
@@ -558,14 +850,45 @@
     return true;
   }
 
+  function findTopEligibleMediaAt(x, y, rawTarget) {
+    if (rawTarget && rawTarget.tagName === "IMG" && isEligiblePostImage(rawTarget)) {
+      return isOccludedByUpperLayer(x, y, rawTarget) ? null : rawTarget;
+    }
+    if (rawTarget && rawTarget.tagName === "VIDEO" && isEligiblePostVideo(rawTarget)) {
+      return isOccludedByUpperLayer(x, y, rawTarget) ? null : rawTarget;
+    }
+    if (typeof document.elementsFromPoint !== "function") return null;
+    const stack = document.elementsFromPoint(x, y);
+    for (let i = 0; i < stack.length; i++) {
+      const el = stack[i];
+      if (!el || el === document.body || el === document.documentElement) break;
+      if (el.id === "ffe-img-zoom-btn") continue;
+      if (el.tagName === "IMG" && isEligiblePostImage(el)) {
+        return isOccludedByUpperLayer(x, y, el) ? null : el;
+      }
+      if (el.tagName === "VIDEO" && isEligiblePostVideo(el)) {
+        return isOccludedByUpperLayer(x, y, el) ? null : el;
+      }
+      // 遇到上層彈窗／選單／聊天室／通知／實色面板，立即停止向下穿透
+      if (el.closest && el.closest(UPPER_LAYER_SELECTOR)) {
+        return null;
+      }
+      const cs = window.getComputedStyle(el);
+      if (cs.pointerEvents !== "none" && isOpaqueBackgroundColor(cs.backgroundColor)) {
+        return null;
+      }
+    }
+    return null;
+  }
+
   function handleImageLightboxPointerMove(e) {
     if (!state.isActivePage || !state.buttons.imageLightbox || lightboxState.open) return;
-    if (state.scrolling || performance.now() - state.scrollT < 250) {
+    if (isSettingsOrDrawerBlocking() || state.scrolling || performance.now() - state.scrollT < 250) {
       clearLightboxHoverTimer();
       hideZoomTriggerButton();
       return;
     }
-    const mode = state.settings.imageLightboxMode ? state.settings.imageLightboxMode : "hover400";
+    const mode = state.settings.imageLightboxMode ? state.settings.imageLightboxMode : "hover";
     const x = e.clientX;
     const y = e.clientY;
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
@@ -576,41 +899,26 @@
       return;
     }
 
-    let img = null;
-    if (e.target && e.target.tagName === "IMG") {
-      img = e.target;
-    } else if (typeof document.elementsFromPoint === "function") {
-      const stack = document.elementsFromPoint(x, y);
-      for (let i = 0; i < stack.length; i++) {
-        const el = stack[i];
-        if (el.tagName === "VIDEO") break;
-        if (el.tagName === "IMG" && isEligiblePostImage(el)) {
-          img = el;
-          break;
-        }
-      }
-    }
-
-    if (!img || !isEligiblePostImage(img)) {
+    const mediaEl = findTopEligibleMediaAt(x, y, e.target);
+    if (!mediaEl) {
       clearLightboxHoverTimer();
       hideZoomTriggerButton();
       return;
     }
 
-    // 剛關閉同一張圖 600ms 內不立刻重開，避免關閉瞬間馬上又彈出
-    const src = getImageSourceUrl(img);
-    if (src && src === lightboxState.lastClosedSrc && performance.now() - lightboxState.lastClosedAt < 600) {
+    const mediaKey = mediaEl.tagName === "IMG" ? `img:${getImageSourceUrl(mediaEl)}` : (mediaEl.currentSrc ? `vid:${mediaEl.currentSrc}` : "");
+    if (mediaKey && mediaKey === lightboxState.lastClosedKey && performance.now() - lightboxState.lastClosedAt < 700) {
       return;
     }
 
     if (mode === "button") {
       const btn = ensureZoomTriggerButton();
       if (btn) {
-        const r = img.getBoundingClientRect();
+        const r = mediaEl.getBoundingClientRect();
         btn.style.left = `${Math.round(Math.max(6, r.right - 36))}px`;
         btn.style.top = `${Math.round(Math.max(6, r.top + 6))}px`;
         btn.style.display = "flex";
-        lightboxState.zoomBtnTarget = img;
+        lightboxState.zoomBtnTarget = mediaEl;
       }
       return;
     }
@@ -621,20 +929,31 @@
       return;
     }
 
-    const delayMs = mode === "hover700" ? 700 : mode === "shift" ? 120 : 400;
-    if (lightboxState.hoverCandidate === img && lightboxState.hoverTimer) return;
+    // 嚴格自「游標停止不動」起算（移動 > 3px 即重置計時器）
+    if (
+      lightboxState.hoverCandidate === mediaEl &&
+      lightboxState.hoverTimer &&
+      Math.hypot(x - lightboxState.stillAnchorX, y - lightboxState.stillAnchorY) <= 3
+    ) {
+      return;
+    }
+
+    const delayMs = mode === "shift" ? 150 : clampLightboxDelay(state.settings.imageLightboxDelay);
     clearLightboxHoverTimer();
-    lightboxState.hoverCandidate = img;
+    lightboxState.hoverCandidate = mediaEl;
+    lightboxState.stillAnchorX = x;
+    lightboxState.stillAnchorY = y;
     lightboxState.hoverTimer = setTimeout(() => {
       lightboxState.hoverTimer = 0;
       const cand = lightboxState.hoverCandidate;
       lightboxState.hoverCandidate = null;
-      if (!cand || !cand.isConnected || state.scrolling || lightboxState.open) return;
+      if (!cand || !cand.isConnected || state.scrolling || lightboxState.open || isSettingsOrDrawerBlocking()) return;
       if (!state.buttons.imageLightbox) return;
       const r = cand.getBoundingClientRect();
       const px = lightboxState.lastPointerX;
       const py = lightboxState.lastPointerY;
       if (px < r.left || px > r.right || py < r.top || py > r.bottom) return;
+      if (isOccludedByUpperLayer(px, py, cand)) return;
       openImageLightboxFor(cand);
     }, delayMs);
   }
@@ -652,7 +971,7 @@
       e.preventDefault();
       e.stopPropagation();
       if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
-      closeImageLightbox();
+      closeImageLightbox(false);
       return;
     }
     if (e.key === "ArrowLeft") {
@@ -700,7 +1019,7 @@
   }
 
   function teardownImageLightbox() {
-    closeImageLightbox();
+    closeImageLightbox(false);
     hideZoomTriggerButton();
     if (lightboxState.backdrop && lightboxState.backdrop.isConnected) {
       lightboxState.backdrop.remove();
@@ -709,11 +1028,16 @@
       lightboxState.zoomBtn.remove();
     }
     lightboxState.backdrop = null;
+    lightboxState.stageEl = null;
     lightboxState.imgEl = null;
     lightboxState.counterEl = null;
     lightboxState.scaleEl = null;
+    lightboxState.bottomNavEl = null;
     lightboxState.prevBtn = null;
     lightboxState.nextBtn = null;
+    lightboxState.rotateBtn = null;
+    lightboxState.resetBtn = null;
+    lightboxState.pipBtn = null;
     lightboxState.openLinkBtn = null;
     lightboxState.zoomBtn = null;
     lightboxState.zoomBtnTarget = null;

@@ -390,7 +390,7 @@ async function main() {
     assert.equal(modalCycle.closedDisplay, "none", "關閉後彈窗應恢復 display: none");
     assert.equal(modalCycle.hasOpenClassAfter, false, "關閉後應移除 ffe-modal-open class");
     assert.equal(modalCycle.enLang, "en", "英文頁面應自動切換為 en 語系");
-    assert.equal(modalCycle.enTitle, "⚙️ Facebook Feed Enhancer — Settings", "英文語系標題不符");
+    assert.equal(modalCycle.enTitle, "⚙️ Facebook All-in-One Cleaner & Enhancer — Settings", "英文語系標題不符");
     assert.equal(modalCycle.enDoneText, "Done & Close", "英文語系按鈕文字不符");
     console.log(`  [PASS] W2 ⚙️ 設定彈窗三聯斷言、閉環與中英雙語切換 (bg=${modalCycle.cardBg}, zh="${modalCycle.zhTitle}", en="${modalCycle.enTitle}")`);
 
@@ -520,7 +520,7 @@ async function main() {
     assert.notEqual(w7Result.afterReset.keyword, "none", "重置後關鍵字貼文應恢復");
     console.log(`  [PASS] W7 內容過濾與關鍵字黑名單 (normal=${w7Result.filtered.normal}, filtered=[metaAI/pymk/kw]=none -> reset restored)`);
 
-    // --- W11: 擴大虛擬化緩衝區 (IntersectionObserver rootMargin >= 2200px) ---
+    // --- W11: 擴大虛擬化緩衝區 (IntersectionObserver rootMargin >= 4800px) ---
     const w11Result = await cdp.eval(`(() => {
       const io = new IntersectionObserver(() => {}, { root: null, rootMargin: "100px 0px" });
       const wrapped = !!window.IntersectionObserver.__ffeWrapped;
@@ -529,7 +529,7 @@ async function main() {
       return { wrapped, rootMargin };
     })()`);
     assert.equal(w11Result.wrapped, true, "IntersectionObserver 應已掛載虛擬化緩衝區擴增鉤子");
-    assert.ok(w11Result.rootMargin.includes("2200px"), `rootMargin 應擴大至 2200px，實測為 ${w11Result.rootMargin}`);
+    assert.ok(w11Result.rootMargin.includes("4800px"), `rootMargin 應擴大至 4800px，實測為 ${w11Result.rootMargin}`);
     console.log(`  [PASS] W11 4 欄虛擬化緩衝區擴增 (wrapped=${w11Result.wrapped}, rootMargin="${w11Result.rootMargin}")`);
 
     // --- W12: 版面即時數值標籤、移除 ↔️、統一倍速 ⏩、快捷鍵 [/] & →、Reels 播完暫停 ---
@@ -555,8 +555,8 @@ async function main() {
       reelVid.pause = () => { pausedAtEnd = true; };
       reelVid.dispatchEvent(new Event("timeupdate", { bubbles: false }));
 
-      const hasPipBtn = !!document.getElementById("ffe-btn-pip");
-      return { hasExpandWidthBtn, colLabel, heightLabel, volLabel, speedLabelInit, speedLabelAfter, vidRate, pausedAtEnd, hasPipBtn };
+      const hasLightboxBtn = !!document.getElementById("ffe-btn-lightbox");
+      return { hasExpandWidthBtn, colLabel, heightLabel, volLabel, speedLabelInit, speedLabelAfter, vidRate, pausedAtEnd, hasLightboxBtn };
     })()`);
     assert.equal(w12Result.hasExpandWidthBtn, false, "無感的 ↔️ 展開寬度按鈕應已徹底移除");
     assert.equal(w12Result.colLabel, "4欄", "欄數即時標籤應顯示 4欄");
@@ -566,7 +566,7 @@ async function main() {
     assert.equal(w12Result.speedLabelAfter, "1.25x", "按下 ] 快捷鍵後倍速應升至 1.25x");
     assert.equal(w12Result.vidRate, 1.25, "影片 playbackRate 應實質更新為 1.25");
     assert.equal(w12Result.pausedAtEnd, true, "開啟 Reels 播完暫停後，接近結尾應自動暫停");
-    assert.equal(w12Result.hasPipBtn, true, "應存在 🖼️ 一鍵子母畫面按鈕");
+    assert.equal(w12Result.hasLightboxBtn, true, "應存在 🎞️ 媒體懸浮幻燈片按鈕");
     console.log(`  [PASS] W12 版面數值標籤 (${w12Result.colLabel}/${w12Result.heightLabel}/${w12Result.volLabel})、倍速快捷鍵 (${w12Result.speedLabelInit}->${w12Result.speedLabelAfter})、PiP 與 Reels 播完暫停`);
 
     // --- W13: /photo/ 相片頁背景動態牆隔離防無限誤點回歸測試 ---

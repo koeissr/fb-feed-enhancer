@@ -8,16 +8,15 @@
   function getSettingsI18n() {
     if (isZhLocale()) {
       return {
-        ariaLabel: "FB Feed Enhancer 進階設定",
-        title: "⚙️ FB 動態牆增強器 — 進階設定",
-        subtitle: "v2.6.0 控制中心｜所有設定即時生效並自動儲存",
+        ariaLabel: "Facebook 全能淨化與多欄增強器 進階設定",
+        title: "⚙️ Facebook 全能淨化與多欄增強器 — 進階設定",
+        subtitle: "v2.7.0 控制中心｜所有設定即時生效並自動儲存",
         closeTitle: "關閉設定視窗",
-        lightboxModeLabel: "圖片幻燈片觸發方式",
-        lightboxModeDesc: "在貼文附圖上觸發全畫面無裁切檢視（支援滾輪縮放、拖曳平移、←/→ 切圖、點圖外或 ESC 關閉）",
-        optHover400: "懸停 400ms 自動展開（預設）",
-        optHover700: "懸停 700ms 自動展開（防誤觸）",
+        lightboxModeLabel: "圖片／影片幻燈片觸發方式",
+        lightboxModeDesc: "自游標完全靜止起算觸發（可於影片媒體抽屜微調 400~1200ms）；圖外靜止 600ms 或點擊圖外／ESC 自動退出",
+        optHover: "游標靜止自動展開（預設 600ms，抽屜可調）",
         optShift: "按住 Shift + 懸停展開",
-        optButton: "僅點擊圖片右上角 🔍 按鈕",
+        optButton: "僅點擊右上角 🔍 按鈕",
         commentSectionTitle: "留言排序偏好與快捷鍵",
         commentSortLabel: "預設留言排序目標",
         commentSortDesc: "燈箱內按 Insert 觸發偏好排序，Ctrl+Insert 反轉切換（所有留言 ↔ 最新留言）",
@@ -39,7 +38,7 @@
               { key: "hoverPlayVideo", label: "動態牆影片懸浮播放（僅限影片畫面區塊）", desc: "Feed 動態牆影片與內嵌 Reels/Watch 預設不自動播放，滑鼠移入影片畫面時有聲播放、移開暫停" },
               { key: "videoHotkeys", label: "影片進度與倍速快捷鍵", desc: "播放影片時按 ←/→ 快退/快進 5 秒、[/] 即時調整倍速（自動避開輸入框）" },
               { key: "videoSeekBar", label: "影片／Reels 底部可點擊進度條", desc: "於播放或懸浮中的影片底部顯示可點擊／拖曳進度條與時間預覽（點擊不觸發暫停）" },
-              { key: "imageLightbox", label: "貼文圖片懸浮全畫面幻燈片", desc: "懸停貼文附圖無裁切全畫面預覽（小圖維持 1:1 原圖），支援滾輪縮放、←/→ 切換多圖與點擊圖外關閉" },
+              { key: "imageLightbox", label: "貼文圖片／影片懸浮全畫面幻燈片", desc: "游標靜止自動展開無裁切全畫面預覽（支援圖影混合切換、中央下方切換鈕、滾輪縮放、頂部子母畫面 PiP 與自動退場）" },
               { key: "reelPauseOnEnd", label: "所有影片播完自動暫停（取消循環）", desc: "動態牆影片、Reels 與 Watch 播放至結尾時自動暫停，避免重複循環洗腦" },
               { key: "reelsTitleHide", label: "Reels 播放時自動隱藏標題遮罩", desc: "播放 Reels 時淡出標題文字，暫停或移入滑鼠時恢復" },
               { key: "cleanRightRail", label: "隱藏右側欄（贊助／聯絡人／群聊）", desc: "移除右側欄區塊，釋放橫向瀏覽空間" },
@@ -70,13 +69,12 @@
     }
     return {
       ariaLabel: "FB Feed Enhancer Advanced Settings",
-      title: "⚙️ Facebook Feed Enhancer — Settings",
-      subtitle: "v2.6.0 Control Center | Changes apply immediately and auto-save",
+      title: "⚙️ Facebook All-in-One Cleaner & Enhancer — Settings",
+      subtitle: "v2.7.0 Control Center | Changes apply immediately and auto-save",
       closeTitle: "Close settings",
-      lightboxModeLabel: "Image Lightbox Trigger Mode",
-      lightboxModeDesc: "Fullscreen uncropped image preview with wheel zoom, pan, ←/→ slide navigation & click-outside/ESC close",
-      optHover400: "Hover 400ms auto-open (Default)",
-      optHover700: "Hover 700ms auto-open (Anti-accidental)",
+      lightboxModeLabel: "Media Lightbox Trigger Mode",
+      lightboxModeDesc: "Triggers after pointer rests still (400-1200ms adjustable in Media drawer); auto-exits after 600ms outside media or click/ESC",
+      optHover: "Still-hover auto-open (Default 600ms)",
       optShift: "Hold Shift + Hover",
       optButton: "Click top-right 🔍 button only",
       commentSectionTitle: "Comment Sorting & Hotkeys",
@@ -100,7 +98,7 @@
             { key: "hoverPlayVideo", label: "Feed video hover-to-play (video frame only)", desc: "Prevents Feed & embedded Reels/Watch autoplay; plays with sound on video frame hover and pauses on leave" },
             { key: "videoHotkeys", label: "Video seek & speed hotkeys", desc: "Press ←/→ to seek 5s, [/] to adjust speed (ignores text inputs)" },
             { key: "videoSeekBar", label: "Clickable bottom seek bar for Videos & Reels", desc: "Shows a clickable & draggable progress bar with time preview at the bottom of playing/hovered videos" },
-            { key: "imageLightbox", label: "Post image hover fullscreen lightbox", desc: "Uncropped fullscreen preview (1:1 for small images) with wheel zoom, ←/→ multi-photo switch & click-outside close" },
+            { key: "imageLightbox", label: "Post image & video hover fullscreen lightbox", desc: "Still-hover uncropped fullscreen preview for images & videos with wheel zoom, bottom switcher, top PiP & auto-exit" },
             { key: "reelPauseOnEnd", label: "Pause all videos at end instead of looping", desc: "Automatically pauses Feed videos, Reels & Watch when reaching the end" },
             { key: "reelsTitleHide", label: "Auto-hide Reels title overlay during playback", desc: "Fades out Reels caption text while playing; restores on pause or hover" },
             { key: "cleanRightRail", label: "Hide Right Rail (Sponsored / Contacts / Chats)", desc: "Removes the right sidebar to maximize feed width" },
@@ -147,7 +145,11 @@
     } else if (key === "videoSeekBar") {
       if (typeof syncVideoSeekBar === "function") syncVideoSeekBar();
     } else if (key === "imageLightbox") {
+      const btn = document.getElementById("ffe-btn-lightbox");
+      if (btn) updateButtonStyle(btn, state.buttons.imageLightbox);
       if (!state.buttons.imageLightbox && typeof teardownImageLightbox === "function") teardownImageLightbox();
+      updateNumericLabels();
+      updateCategoryDots();
     } else if (key === "reelPauseOnEnd") {
       const btn = document.getElementById("ffe-btn-reel-pause");
       if (btn) updateButtonStyle(btn, state.buttons.reelPauseOnEnd);
@@ -193,8 +195,10 @@
     }
     state.settings.commentSortMode = "all";
     GM_setValue("commentSortMode", "all");
-    state.settings.imageLightboxMode = "hover400";
-    GM_setValue("imageLightboxMode", "hover400");
+    state.settings.imageLightboxMode = "hover";
+    GM_setValue("imageLightboxMode", "hover");
+    state.settings.imageLightboxDelay = 600;
+    GM_setValue("imageLightboxDelay", 600);
     state.settings.keywordBlacklist = "";
     GM_setValue("keywordBlacklist", "");
 
@@ -224,7 +228,7 @@
     const lbSelect = modal.querySelector("#ffe-image-lightbox-mode");
     if (lbSelect) {
       const m = state.settings.imageLightboxMode;
-      lbSelect.value = (m === "hover700" || m === "shift" || m === "button") ? m : "hover400";
+      lbSelect.value = (m === "shift" || m === "button") ? m : "hover";
     }
     const kwTextarea = modal.querySelector("#ffe-keyword-blacklist");
     if (kwTextarea) {
@@ -389,8 +393,7 @@
     lbSelect.id = "ffe-image-lightbox-mode";
     lbSelect.className = "ffe-select";
     const lbOpts = [
-      ["hover400", t.optHover400],
-      ["hover700", t.optHover700],
+      ["hover", t.optHover],
       ["shift", t.optShift],
       ["button", t.optButton],
     ];
@@ -401,14 +404,15 @@
       lbSelect.appendChild(opt);
     }
     const curLbMode = state.settings.imageLightboxMode;
-    lbSelect.value = (curLbMode === "hover700" || curLbMode === "shift" || curLbMode === "button") ? curLbMode : "hover400";
+    lbSelect.value = (curLbMode === "shift" || curLbMode === "button") ? curLbMode : "hover";
     registerEventListener(lbSelect, "change", () => {
       const v = lbSelect.value;
-      const safe = (v === "hover700" || v === "shift" || v === "button") ? v : "hover400";
+      const safe = (v === "shift" || v === "button") ? v : "hover";
       state.settings.imageLightboxMode = safe;
       GM_setValue("imageLightboxMode", safe);
       if (typeof hideZoomTriggerButton === "function") hideZoomTriggerButton();
       if (typeof clearLightboxHoverTimer === "function") clearLightboxHoverTimer();
+      updateNumericLabels();
     });
     lbRow.appendChild(lbInfo);
     lbRow.appendChild(lbSelect);

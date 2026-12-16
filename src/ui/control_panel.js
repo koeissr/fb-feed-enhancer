@@ -35,6 +35,18 @@
       resources.speedLabel.textContent = `${Number(state.settings.playbackRate).toFixed(2).replace(/\.00$/, ".0").replace(/(\.\d)0$/, "$1")}x`;
       resources.speedLabel.style.color = state.buttons.speed ? "#6B8E9F" : "#718096";
     }
+    if (resources.lightboxLabel?.isConnected) {
+      const m = state.settings.imageLightboxMode;
+      const d = typeof clampLightboxDelay === "function" ? clampLightboxDelay(state.settings.imageLightboxDelay) : 600;
+      resources.lightboxLabel.textContent = !state.buttons.imageLightbox
+        ? "off"
+        : m === "shift"
+          ? "Shift"
+          : m === "button"
+            ? "🔍"
+            : `${d}ms`;
+      resources.lightboxLabel.style.color = state.buttons.imageLightbox ? "#6B8E9F" : "#718096";
+    }
   }
   function updatePadLabel() {
     if (resources.padBtn?.isConnected) {
@@ -63,7 +75,7 @@
     const map = {
       layout: state.buttons.sidebar || state.buttons.columns || state.buttons.height,
       feed: state.buttons.preventRefresh || state.buttons.allComments || state.buttons.postExpand || state.buttons.otherExpand || state.buttons.adHide || state.buttons.hideSuggested || state.buttons.like || state.buttons.autoLikePost || state.buttons.hoverPad,
-      media: state.buttons.volume || state.buttons.speed || state.buttons.hoverPlayVideo || state.buttons.videoHotkeys || state.buttons.reelPauseOnEnd,
+      media: state.buttons.volume || state.buttons.speed || state.buttons.imageLightbox || state.buttons.hoverPlayVideo || state.buttons.videoHotkeys || state.buttons.reelPauseOnEnd,
     };
     for (const [cat, hasOn] of Object.entries(map)) {
       const btn = resources.drawerTriggers?.[cat];
@@ -307,26 +319,46 @@
       "ffe-btn-hover-play",
     );
 
-    const pipBtn = document.createElement("button");
-    pipBtn.type = "button";
-    pipBtn.id = "ffe-btn-pip";
-    Object.assign(pipBtn.style, {
-      padding: "8px 0",
-      border: "none",
-      borderRadius: "6px",
-      cursor: "pointer",
-      fontWeight: "bold",
-      width: "40px",
-      textAlign: "center",
-      fontSize: "16px",
-      lineHeight: "1",
-      backgroundColor: "#E5E7EB",
-      color: "#2D3748",
-      flex: "0 0 auto",
-    });
-    pipBtn.textContent = "🖼️";
-    pipBtn.title = "一鍵子母畫面（僅限貼文／Reels 頁；P 鍵切換、ESC 回母畫面）/ PiP (Post/Reels only; P toggle, ESC return)";
-    registerEventListener(pipBtn, "click", () => togglePictureInPicture());
+    const adjustLightboxDelay = (delta) => {
+      const next = typeof clampLightboxDelay === "function"
+        ? clampLightboxDelay((state.settings.imageLightboxDelay || 600) + delta)
+        : 600;
+      state.settings.imageLightboxDelay = next;
+      GM_setValue("imageLightboxDelay", next);
+      if (state.settings.imageLightboxMode !== "hover") {
+        state.settings.imageLightboxMode = "hover";
+        GM_setValue("imageLightboxMode", "hover");
+      }
+      if (!state.buttons.imageLightbox) {
+        state.buttons.imageLightbox = true;
+        GM_setValue("imageLightboxEnabled", true);
+        const lbBtnEl = document.getElementById("ffe-btn-lightbox");
+        if (lbBtnEl) updateButtonStyle(lbBtnEl, true);
+      }
+      updateNumericLabels();
+      updateCategoryDots();
+      syncSettingsModalValues();
+    };
+
+    const lightboxBtn = createIconButton(
+      "🎞️",
+      "imageLightbox",
+      () => {
+        if (!state.buttons.imageLightbox && typeof teardownImageLightbox === "function") {
+          teardownImageLightbox();
+        }
+        updateNumericLabels();
+        syncSettingsModalValues();
+      },
+      "貼文圖片／影片懸浮全畫面幻燈片（游標靜止起算，圖外靜止自動退出，頂部整合子母畫面 PiP）/ Media hover fullscreen lightbox",
+      "ffe-btn-lightbox",
+    );
+    const lightboxControlGroup = createControlGroup([
+      createSmallButton("−", () => adjustLightboxDelay(-200)),
+      createSmallButton("+", () => adjustLightboxDelay(200)),
+    ]);
+    const lightboxLabel = createValueLabel("ffe-label-lightbox");
+    resources.lightboxLabel = lightboxLabel;
 
     const hotkeysBtn = createIconButton(
       "⌨️",
@@ -384,8 +416,8 @@
     buildDrawer("media", isZh ? "影片媒體" : "Media", [
       createDrawerCell([volumeBtn, volumeControlGroup, volLabel]),
       createDrawerCell([speedBtn, speedControlGroup, speedLabel]),
+      createDrawerCell([lightboxBtn, lightboxControlGroup, lightboxLabel]),
       createDrawerCell([hoverPlayBtn]),
-      createDrawerCell([pipBtn]),
       createDrawerCell([hotkeysBtn]),
       createDrawerCell([reelPauseBtn]),
     ]);

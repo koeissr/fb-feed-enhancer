@@ -272,11 +272,10 @@ async function main() {
         pipEl = vidC;
         return Promise.resolve({});
       };
-      // 5a. 在首頁動態牆 (/) 點 PiP 按鈕與按 P 鍵皆應被拒絕
+      // 5a. 在首頁動態牆 (/) 按 P 鍵應被拒絕（PiP 已整合至幻燈片頂部列與貼文/Reels 快捷鍵）
       history.pushState({}, "", "/");
       movePointerToCenter(vidC);
       vidC.pause();
-      document.getElementById("ffe-btn-pip").click();
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "p", bubbles: true, cancelable: true }));
       const pipBlockedOnHome = pipEl === null;
 

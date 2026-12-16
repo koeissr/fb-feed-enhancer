@@ -20,7 +20,7 @@
     if (typeof NativeIO !== "function") return;
     ioHookInstalled = true;
 
-    const BUFFER_PX = 2200;
+    const BUFFER_PX = 4800;
     const WrappedIO = function (callback, options) {
       if (!internalIOCreating && state.buttons.expandVirtualBuffer && (!options || !options.root)) {
         const nextOpts = options ? Object.assign({}, options) : {};
@@ -55,6 +55,18 @@
         return true;
       }
     }
+    // 同步偵測動態牆頂部殘留的虛擬化空白 Spacer（大塊高度無內容）
+    const spacers = document.querySelectorAll('[data-virtualized], [role="feed"] > div');
+    for (let i = 0; i < spacers.length; i++) {
+      const sp = spacers[i];
+      if (!sp.isConnected || sp.hasAttribute("data-ffe-filtered")) continue;
+      const r = sp.getBoundingClientRect();
+      if (r.height < 180 || r.bottom <= 0 || r.top >= vh) continue;
+      const txtLen = (sp.textContent || "").trim().length;
+      if (txtLen === 0 && !sp.querySelector("img, video, svg")) {
+        return true;
+      }
+    }
     return false;
   }
 
@@ -66,8 +78,13 @@
     lastWakeAt = now;
     try {
       window.dispatchEvent(new Event("resize"));
+      // 執行 1px 無感真實位移回彈，強制觸發原生 IntersectionObserver 與 React 虛擬化重新掛載
+      const prevY = window.scrollY;
+      const nudge = prevY > 2 ? -1 : 1;
+      window.scrollBy(0, nudge);
       requestAnimationFrame(() => {
         try {
+          window.scrollBy(0, -nudge);
           window.dispatchEvent(new Event("scroll"));
         } catch {}
       });
