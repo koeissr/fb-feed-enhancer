@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.0.1 (2026-12-17)
+
+### Fixed
+- **修復單圖社團貼文誤判為多圖輪播模式**：`media_viewer_enhancer.js` 的 `findNativeNavButton()` 改為遍歷並嚴格排除底層動態牆 `[role="feed"]`、右側欄、隱藏／惰性節點與本腳本 UI，避免誤抓背景「下一個」鈕；`isSingleMediaView()` 同步加入 `albumTotalKnown && albumTotal <= 1` 守衛。
+- **修復動態牆未播放影片首次 Hover 僅就地起播、未進入官方頁**：`triggerOpenNativeMedia()` 補上 340ms 導航覆檢，若第一次點擊僅啟動動態牆就地播放且游標仍停於影片上，自動補發第二次點擊（優先取新渲染之影片連結）直接切入官方 `/videos/` 或 `/reel/` 檢視頁，並排除巢狀留言區連結避免誤跳。
+- **徹底消除退出媒體頁返回動態牆時「閃電重進」**：
+  - 新增 `armPostExitCooldown()` 退場保護：退回動態牆後啟動 **1.4 秒防閃進冷卻**，且須明確移動游標超過 24px 才重新啟用懸浮觸發。
+  - 新增 **450ms 殘留點擊吞噬護盾**（`swallowClicksUntil`）：解決單一圖片／影片／Reel 單擊即退時，習慣性雙擊之第 2 擊穿透打中底層動態牆貼文導致 Facebook 原生秒開回來的問題。
+
 ## v3.0.0 (2026-12-17)
 
 ### Changed

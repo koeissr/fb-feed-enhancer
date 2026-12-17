@@ -28,6 +28,11 @@ const mvState = {
   lastPointerY: 0,
   lastTriggeredAt: 0,
   lastTriggeredTarget: null,
+  exitCooldownUntil: 0,
+  swallowClicksUntil: 0,
+  exitAnchorX: -1,
+  exitAnchorY: -1,
+  requirePointerMoveAfterExit: false,
   toolbar: null,
   counterEl: null,
   autoPlayBtn: null,
@@ -448,8 +453,15 @@ function findClickableMediaEntry(mediaEl) {
     if (directLink) return directLink;
     const card = mediaEl.closest('[role="article"], [aria-posinset], [role="dialog"]');
     if (card) {
-      const link = card.querySelector('a[href*="/videos/"], a[href*="/reel/"], a[href*="/reels/"], a[href*="/watch/?v="]');
-      if (link && link.isConnected) return link;
+      const links = card.querySelectorAll('a[href*="/videos/"], a[href*="/reel/"], a[href*="/reels/"], a[href*="/watch/?v="], a[href*="/watch?v="]');
+      for (let i = 0; i < links.length; i++) {
+        const lnk = links[i];
+        if (!lnk.isConnected) continue;
+        // 排除巢狀留言區塊中的連結，確保命中貼文主影片
+        const nestedArticle = lnk.closest('[role="article"]');
+        if (nestedArticle && nestedArticle !== card && card.contains(nestedArticle)) continue;
+        return lnk;
+      }
     }
     // 單一 Reel 貼文常無 <a> 連結，而是由影片外層互動容器（role="button" / tabindex="0"）或影片點擊事件導航至 /reel/
     let cur = mediaEl.parentElement;
@@ -494,6 +506,7 @@ function findHoverableMediaAt(x, y, rawTarget) {
 function triggerOpenNativeMedia(mediaEl, entry) {
   if (!entry || !entry.isConnected) return false;
   const now = performance.now();
+  if (now < mvState.exitCooldownUntil) return false;
   if (entry === mvState.lastTriggeredTarget && now - mvState.lastTriggeredAt < 1500) return false;
   mvState.lastTriggeredTarget = entry;
   mvState.lastTriggeredAt = now;
@@ -501,24 +514,49 @@ function triggerOpenNativeMedia(mediaEl, entry) {
   seedAlbumFromTriggerCard(mediaEl);
   clearHoverTriggerTimer();
   hideZoomTriggerButton();
-  if (mediaEl && mediaEl.tagName === "VIDEO" && !mediaEl.paused && !isPiPVideo(mediaEl)) {
+  const beforeHref = window.location.href;
+  const isVideoTrigger = !!(mediaEl && mediaEl.tagName === "VIDEO");
+  if (isVideoTrigger && !mediaEl.paused && !isPiPVideo(mediaEl)) {
     try {
       mediaEl.pause();
     } catch { }
   }
-  try {
-    // 若入口是 <video> 本身（單一 Reel 貼文無 <a> 連結），改點其畫面中心上層互動節點（避開控制鈕）
-    let clickTarget = entry;
-    if (entry === mediaEl && mediaEl.tagName === "VIDEO" && typeof document.elementFromPoint === "function") {
+  const resolveVideoClickTarget = (fallbackEl) => {
+    if (fallbackEl && fallbackEl.tagName === "A" && fallbackEl.isConnected) return fallbackEl;
+    if (isVideoTrigger && mediaEl.isConnected && typeof document.elementFromPoint === "function") {
       const r = mediaEl.getBoundingClientRect();
       const cx = r.left + r.width * 0.5;
       const cy = r.top + r.height * 0.45;
       const topEl = document.elementFromPoint(cx, cy);
       if (topEl && topEl.isConnected && !topEl.closest(MV_UPPER_LAYER_SEL)) {
-        clickTarget = topEl;
+        return topEl;
       }
     }
+    return fallbackEl;
+  };
+  try {
+    const clickTarget = entry === mediaEl ? resolveVideoClickTarget(entry) : entry;
     clickTarget.click();
+    // 動態牆未播影片第一次點擊常僅啟動「就地播放」而未切頁；340ms 後若仍在原頁且游標仍在影片上，自動補點第二次直接進入官方頁
+    if (isVideoTrigger && !getNativeMediaRouteKind()) {
+      setTimeout(() => {
+        if (!state.isActivePage || window.location.href !== beforeHref || getNativeMediaRouteKind()) return;
+        if (!mediaEl.isConnected || performance.now() < mvState.exitCooldownUntil) return;
+        const r = mediaEl.getBoundingClientRect();
+        const px = mvState.lastPointerX;
+        const py = mvState.lastPointerY;
+        if (px < r.left || px > r.right || py < r.top || py > r.bottom) return;
+        const refreshedEntry = findClickableMediaEntry(mediaEl);
+        const secondTarget = refreshedEntry && refreshedEntry.tagName === "A"
+          ? refreshedEntry
+          : resolveVideoClickTarget(refreshedEntry || entry);
+        if (secondTarget && secondTarget.isConnected) {
+          try {
+            secondTarget.click();
+          } catch { }
+        }
+      }, 340);
+    }
     return true;
   } catch {
     return false;
@@ -565,7 +603,20 @@ function zoomNativePhotoBy(factor) {
   applyNativePhotoTransform(img);
 }
 
+function armPostExitCooldown() {
+  clearHoverTriggerTimer();
+  hideZoomTriggerButton();
+  const now = performance.now();
+  mvState.exitCooldownUntil = now + 1400;
+  // 單一圖片／影片／Reel 單擊即退時，若使用者習慣性「雙擊」，第 2 擊會在關閉後 ~100ms 穿透打中下層動態牆貼文；於 450ms 內原位吞噬殘留點擊
+  mvState.swallowClicksUntil = now + 450;
+  mvState.exitAnchorX = mvState.lastPointerX;
+  mvState.exitAnchorY = mvState.lastPointerY;
+  mvState.requirePointerMoveAfterExit = true;
+}
+
 function closeNativeMediaViewer() {
+  armPostExitCooldown();
   stopPhotoAutoplay();
   resetNativePhotoTransform();
   const closeSelectors = [
@@ -1794,6 +1845,7 @@ function syncNativeMediaViewerToolbar() {
       mvState.syncTimer = 0;
     }
     if (!kind) {
+      if (prevWasViewer) armPostExitCooldown();
       stopPhotoAutoplay();
       mvState.openedByHover = false;
       mvState.pendingEntryHint = false;
@@ -1898,6 +1950,21 @@ function handleMediaViewerPointerMove(e) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return;
   mvState.lastPointerX = x;
   mvState.lastPointerY = y;
+
+  // 剛由官方媒體頁退回動態牆時，啟動 1.4 秒防閃進冷卻，且須明確移動游標（>24px）才重新啟用懸浮觸發
+  if (performance.now() < mvState.exitCooldownUntil) {
+    clearHoverTriggerTimer();
+    hideZoomTriggerButton();
+    return;
+  }
+  if (mvState.requirePointerMoveAfterExit) {
+    if (mvState.exitAnchorX >= 0 && Math.hypot(x - mvState.exitAnchorX, y - mvState.exitAnchorY) <= 24) {
+      clearHoverTriggerTimer();
+      hideZoomTriggerButton();
+      return;
+    }
+    mvState.requirePointerMoveAfterExit = false;
+  }
 
   if (mvState.dragging && mvState.transformedImg) {
     const dx = x - mvState.dragStartX;
@@ -2016,12 +2083,26 @@ function handleMediaPrimarySingleClick(isSingle, e) {
   }, 220);
 }
 
+function shouldSwallowResidualExitClick(e) {
+  if (!e || e.isTrusted === false) return false;
+  if (performance.now() >= mvState.swallowClicksUntil) return false;
+  if (mvState.exitAnchorX < 0 || mvState.exitAnchorY < 0) return true;
+  return Math.hypot(e.clientX - mvState.exitAnchorX, e.clientY - mvState.exitAnchorY) <= 48;
+}
+
 function handleMediaViewerClick(e) {
   // 嚴格僅回應真實人類點擊
   if (!e || e.isTrusted === false) return;
   if (!state.isActivePage) return;
   const kind = getNativeMediaRouteKind();
-  if (!kind) return;
+  if (!kind) {
+    if (shouldSwallowResidualExitClick(e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+    }
+    return;
+  }
   const t = e.target;
   if (!t || (t.closest && t.closest("#ffe-mv-toolbar, #ffe-mv-bottom-nav, .ww-rail, .ffe-drawer, #ffe-settings-modal"))) return;
 
@@ -2052,7 +2133,14 @@ function handleMediaViewerDblClick(e) {
   if (!e || e.isTrusted === false) return;
   if (!state.isActivePage) return;
   const kind = getNativeMediaRouteKind();
-  if (!kind) return;
+  if (!kind) {
+    if (shouldSwallowResidualExitClick(e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+    }
+    return;
+  }
   const t = e.target;
   if (!t || (t.closest && t.closest("#ffe-mv-toolbar, #ffe-mv-bottom-nav, .ww-rail, .ffe-drawer, #ffe-settings-modal, button, [role='button'], [role='slider'], a, [role='article'], [contenteditable='true'], input, textarea"))) {
     return;

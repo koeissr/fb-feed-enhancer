@@ -10,7 +10,7 @@
       return {
         ariaLabel: "Facebook 全能淨化與多欄增強器 進階設定",
         title: "⚙️ Facebook 全能淨化與多欄增強器 — 進階設定",
-        subtitle: "v3.0.0 控制中心｜所有設定即時生效並自動儲存",
+        subtitle: "v3.0.1 控制中心｜所有設定即時生效並自動儲存",
         closeTitle: "關閉設定視窗",
         lightboxModeLabel: "媒體檢視觸發方式（貼文／留言區）",
         lightboxModeDesc: "自游標靜止起算觸發進入官方媒體頁（預設 800ms，媒體抽屜可調 400~1200ms）；雙擊或按 ESC 關閉",
@@ -66,7 +66,7 @@
     return {
       ariaLabel: "FB Feed Enhancer Advanced Settings",
       title: "⚙️ Facebook All-in-One Cleaner & Enhancer — Settings",
-      subtitle: "v3.0.0 Control Center | Changes apply immediately and auto-save",
+      subtitle: "v3.0.1 Control Center | Changes apply immediately and auto-save",
       closeTitle: "Close settings",
       lightboxModeLabel: "Media Viewer Trigger Mode (Posts & Comments)",
       lightboxModeDesc: "Opens native media page after pointer rests still (default 800ms, 400-1200ms in Media drawer); double-click or press ESC to close",
