@@ -116,20 +116,32 @@
       if (card) candidates.add(card);
     }
 
+    // 讀寫分離：先全量判定，後批次寫入屬性，消除 Read-Write-Read-Write Layout Thrashing
+    const toMark = [];
+    const toUnmark = [];
     for (const root of candidates) {
       if (!root || !root.isConnected) continue;
       // 跳過極小或純空容器（避免誤標載入骨架）
       if (root.childElementCount === 0 && !(root.textContent || "").trim()) continue;
       const reason = matchExtraContentFilter(root, keywords);
       if (reason) {
+        toMark.push([root, reason]);
+      } else if (root.hasAttribute("data-ffe-filter-reason")) {
+        toUnmark.push(root);
+      }
+    }
+    for (let i = 0; i < toMark.length; i++) {
+      const [root, reason] = toMark[i];
+      if (root.getAttribute("data-ffe-filtered") !== "1" || root.getAttribute("data-ffe-filter-reason") !== reason) {
         root.setAttribute("data-ffe-filtered", "1");
         root.setAttribute("data-ffe-filter-reason", reason);
-        if (typeof silenceBlockedVideosIn === "function") silenceBlockedVideosIn(root);
-        hiddenCount++;
-      } else if (root.hasAttribute("data-ffe-filter-reason")) {
-        root.removeAttribute("data-ffe-filtered");
-        root.removeAttribute("data-ffe-filter-reason");
       }
+      if (typeof silenceBlockedVideosIn === "function") silenceBlockedVideosIn(root);
+      hiddenCount++;
+    }
+    for (let i = 0; i < toUnmark.length; i++) {
+      toUnmark[i].removeAttribute("data-ffe-filtered");
+      toUnmark[i].removeAttribute("data-ffe-filter-reason");
     }
     return hiddenCount;
   }

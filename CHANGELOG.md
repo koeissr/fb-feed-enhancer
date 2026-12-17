@@ -1,5 +1,22 @@
 # Changelog
 
+## v3.0.2 (2026-12-18)
+
+### Fixed
+- **徹底消除點擊圖片／影片進入官方媒體頁（`/photo`、`/videos/`、`/reel/`）時卡頓**：
+  - `src/main.js` 的 `handleNavigation()` 同步階段移除 `findPrimaryNativeVideo()`、`pauseAllVideos()`、`syncNativeMediaViewerToolbar()` 與 `applyLoginWallRemoval()`，改以 `requestAnimationFrame` 搭配 `navPumpTimer` 讓出主執行緒，避免在 Facebook `history.pushState` 堆疊內觸發強制同步重排。
+  - `src/modules/media_viewer_enhancer.js` 為 `findPrimaryNativePhoto()`／`findPrimaryNativeVideo()` 加入 **80ms 短週期快取**，優先限縮掃描媒體檢視容器並先以 `img.complete && img.naturalWidth >= 180`（零重排屬性）快速過濾頭像與小圖示。
+  - `src/modules/media_playback.js` 新增 `hideNativeMediaViewerImmediate()` 即時隱藏工具列，並將 `revealToolbarAtMediaCenter()` 輪詢改採漸進退避（`120ms → 180ms → 260ms`，上限 20 次）。
+- **徹底消除點擊留言鈕開啟貼文對話窗（`[role="dialog"]`）時卡頓**：
+  - `src/main.js` 的 `onMutations()` 過濾本腳本自家 UI 與裝飾標籤、加入 3 層祖先去重、`scheduleViewerLayout()` 節流 `200ms`；`MAX_PENDING_ROOTS` 放寬至 `600`，超限時改收斂為 active dialog 或 `[role="main"]`，杜絕反覆觸發全頁 `document.body` 重掃。
+  - `src/modules/feed_observer.js` 的 `drainRoots()` 導入 **8ms 單幀時間切片預算**與 `3000ms` 全頁掃描冷卻門禁。
+  - `src/core/dom_utils.js` 為 `getActiveFbDialogs()` 導入 **150ms 幀級快取**，消除單次 `pump()` 重複呼叫 `getComputedStyle()` 與 `getBoundingClientRect()`。
+  - `src/modules/feed_actions.js` 於對話窗開啟時將 `collectSeeMoreCandidates()` 限縮於對話窗內、媒體頁直接跳過 `expandNextPost()`，全頁語義保底改走 `1200ms` 快取；`src/modules/comments_control.js` 的 `switchToAllComments()` 改為先做純文字長度與正則快篩，跳過 99%+ 無關按鈕之 DOM 查詢。
+- **消除背景廣告過濾強制重排風暴與高頻滑鼠事件掉幀**：
+  - `src/core/dom_utils.js` 的 `adInfo()`／`suggestedInfo()` 對已穩定之非廣告貼文動態延長快取 TTL 至 **15 秒**（原 700ms），並於 `hasVisibleSponsoredLabel()` 對具備有機時間連結之貼文跳過遞迴 `getComputedStyle()`；`src/modules/content_filter.js` 改採先讀後寫批次屬性更新，消除 Layout Thrashing。
+  - `src/modules/media_hover.js` 與 `src/modules/media_seekbar.js` 之 `pointermove` 加入 **50ms 節流**（拖曳除外），並於 `src/main.js` 移除連結淨化之高頻 `mouseover` 捕獲監聽（保留 `click`、`mousedown`、`focusin` 與增量掃描）。
+  - `src/modules/scroll_recovery.js` 的 `installVirtualBufferHook()` 改為僅於開啟多欄模式時擴大 Facebook `IntersectionObserver` 緩衝區，避免單欄瀏覽承受 3 倍 DOM 膨脹。
+
 ## v3.0.1 (2026-12-17)
 
 ### Fixed

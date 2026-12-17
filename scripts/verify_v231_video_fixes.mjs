@@ -5,18 +5,7 @@
  * Feed 內 Reels 有聲聯動、PiP 自動續播與豁免、全影片防循環、快捷鍵捕獲快進、防重整強化
  */
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import http from "node:http";
-import os from "node:os";
-import path from "node:path";
-import { spawn } from "node:child_process";
-import { fileURLToPath } from "node:url";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(__dirname, "..");
-const BUNDLE_PATH = path.join(ROOT, "fb-feed-enhancer.user.js");
-const CHROME_PATH = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-
+import { runChrome } from "./chrome_session.mjs";
 const TEST_HTML = `<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
@@ -73,94 +62,7 @@ const TEST_HTML = `<!DOCTYPE html>
 </body>
 </html>`;
 
-class SimpleCDP {
-  constructor(ws) {
-    this.ws = ws;
-    this.id = 0;
-    this.pending = new Map();
-    ws.addEventListener("message", (evt) => {
-      const msg = JSON.parse(evt.data);
-      if (msg.id && this.pending.has(msg.id)) {
-        const { resolve, reject } = this.pending.get(msg.id);
-        this.pending.delete(msg.id);
-        if (msg.error) reject(new Error(msg.error.message));
-        else resolve(msg.result);
-      }
-    });
-  }
-  send(method, params = {}) {
-    const id = ++this.id;
-    return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
-      this.ws.send(JSON.stringify({ id, method, params }));
-    });
-  }
-  async eval(expression) {
-    const res = await this.send("Runtime.evaluate", {
-      expression,
-      awaitPromise: true,
-      returnByValue: true,
-    });
-    if (res.exceptionDetails) {
-      throw new Error(`CDP Eval Exception: ${res.exceptionDetails.text}`);
-    }
-    return res.result?.value;
-  }
-}
-
-async function waitForJSON(url, timeoutMs = 10000) {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    try {
-      const r = await fetch(url);
-      if (r.ok) return await r.json();
-    } catch {}
-    await new Promise((r) => setTimeout(r, 150));
-  }
-  throw new Error(`Timeout waiting for ${url}`);
-}
-
-async function main() {
-  const bundleCode = fs.readFileSync(BUNDLE_PATH, "utf8");
-  const server = http.createServer((req, res) => {
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    res.end(TEST_HTML);
-  });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const port = server.address().port;
-  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "ffe-v231-"));
-  const debugPort = 9223 + Math.floor(Math.random() * 400);
-
-  const chrome = spawn(
-    CHROME_PATH,
-    [
-      "--headless=new",
-      "--disable-gpu",
-      "--no-sandbox",
-      `--remote-debugging-port=${debugPort}`,
-      `--user-data-dir=${userDataDir}`,
-      "--window-size=1440,900",
-      "about:blank",
-    ],
-    { stdio: "ignore" },
-  );
-
-  try {
-    const targets = await waitForJSON(`http://127.0.0.1:${debugPort}/json/list`);
-    const pageTarget = targets.find((t) => t.type === "page") || targets[0];
-    const ws = new WebSocket(pageTarget.webSocketDebuggerUrl);
-    await new Promise((resolve, reject) => {
-      ws.addEventListener("open", resolve, { once: true });
-      ws.addEventListener("error", reject, { once: true });
-    });
-
-    const cdp = new SimpleCDP(ws);
-    await cdp.send("Page.enable");
-    await cdp.send("Runtime.enable");
-    await cdp.send("Page.navigate", { url: `http://127.0.0.1:${port}/` });
-    await new Promise((r) => setTimeout(r, 500));
-
-    // 注入 GM shim 並載入打包後的 userscript
+await runChrome(TEST_HTML, async (cdp, bundleCode) => {
     await cdp.eval(`(() => {
       const store = {
         hoverPlayVideoEnabled: true,
@@ -451,15 +353,4 @@ async function main() {
     assert.equal(results.bug8.fbSawBlur, 0, "BUG 8: FB 端監聽器不應收到 window blur");
 
     console.log("[ALL v2.3.1 VIDEO & PREVENT-REFRESH VERIFICATIONS PASSED] Exit Code 0");
-    ws.close();
-  } finally {
-    try { chrome.kill(); } catch {}
-    server.close();
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch {}
-  }
-}
-
-main().catch((err) => {
-  console.error("[v2.3.1 VERIFICATION FAILED]", err);
-  process.exit(1);
 });

@@ -75,9 +75,8 @@
     pendingLike: null,
     lastPumpTime: 0,
     lastHeavyFilterTime: -1e9,
-    lastSanitizeTime: -1e9,
     lastPruneTime: 0,
-    lastAdHideAt: -1e9,
+    lastFullSeedTime: -1e9,
     adPrimed: false,
     scrollT: -1e9,
     scrolling: false,
@@ -106,10 +105,10 @@
     lightboxLabel: null,
     likeBtn: null,
     expandBtn: null,
-    videos: new Set(),
   };
   const domCache = {
     seeMore: { els: null, t: 0 },
+    seeMoreSemantic: { els: null, t: 0 },
     autoExpand: { els: null, t: 0 },
     commentAction: { els: null, t: 0 },
     likeAll: { els: null, t: 0 },
@@ -121,7 +120,7 @@
   const replyExpanded = new WeakSet();
   const moreClicks = new WeakMap();
   const commentExpandAt = new WeakMap();
-  const rootedEls = new WeakSet();
+  let rootedEls = new WeakSet();
   const seeScopeCache = new WeakMap();
   const rootCache = new WeakMap();
   const postSigCache = new WeakMap();

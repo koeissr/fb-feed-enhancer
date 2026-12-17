@@ -26,27 +26,62 @@
     resources.historyHooks.length = 0;
   }
 
+  const IGNORED_MUTATION_TAGS = new Set(["STYLE", "SCRIPT", "LINK", "META", "BR", "PATH", "CIRCLE", "RECT", "G", "DEFS", "SYMBOL"]);
+  let lastLayoutMutAt = 0;
+  function hasPendingAncestor(node) {
+    let p = node.parentElement;
+    for (let d = 0; d < 3 && p && p !== document.body; d++, p = p.parentElement) {
+      if (pendingRoots.has(p)) return true;
+    }
+    return false;
+  }
   function onMutations(mutations) {
     if (window.location.href !== state.lastHref) {
       handleNavigation();
       return;
     }
     if (!state.isActivePage || isDocumentTrulyHidden()) return;
+    let shouldScheduleLayout = false;
+    const watchLayout = !!mvState.layoutObserver;
     for (let i = 0; i < mutations.length; i++) {
       const added = mutations[i].addedNodes;
       for (let j = 0; j < added.length; j++) {
         const node = added[j];
         if (node.nodeType !== 1) continue;
-        if (node.tagName === "VIDEO") {
+        const tag = node.tagName;
+        if (IGNORED_MUTATION_TAGS.has(tag)) continue;
+        if (node.hasAttribute("data-ffe-ui") || (node.id && node.id.startsWith("ffe-"))) continue;
+        if (watchLayout && !shouldScheduleLayout) {
+          if (tag === "VIDEO" || tag === "IMG" || node.matches('[role="complementary"], [role="dialog"], [role="textbox"]')) {
+            shouldScheduleLayout = true;
+          }
+        }
+        if (tag === "VIDEO") {
           adoptVideo(node);
           continue;
         }
-        pendingRoots.add(node);
+        if (!hasPendingAncestor(node)) {
+          pendingRoots.add(node);
+        }
+      }
+    }
+    if (shouldScheduleLayout) {
+      const now = performance.now();
+      if (now - lastLayoutMutAt >= 200) {
+        lastLayoutMutAt = now;
+        scheduleViewerLayout();
       }
     }
     if (pendingRoots.size > CONFIG.MAX_PENDING_ROOTS) {
       pendingRoots.clear();
-      state.fullSeedPending = true;
+      const dialogs = getActiveFbDialogs();
+      if (dialogs.length > 0) {
+        for (let i = 0; i < dialogs.length; i++) pendingRoots.add(dialogs[i]);
+      } else {
+        const mainEl = document.querySelector('div[role="main"]');
+        if (mainEl) pendingRoots.add(mainEl);
+        else state.fullSeedPending = true;
+      }
     }
     pump(false);
   }
@@ -79,10 +114,17 @@
       clearTimeout(navPumpTimer);
       navPumpTimer = 0;
     }
+    if (navMediaRaf) {
+      cancelAnimationFrame(navMediaRaf);
+      navMediaRaf = 0;
+    }
     resources.observers.dom?.disconnect?.();
     resources.observers.dom = null;
     resources.observers.interactive?.disconnect?.();
     resources.observers.interactive = null;
+    clearTimeout(drainTimer);
+    drainTimer = 0;
+    rootedEls = new WeakSet();
     observedInteractives.clear();
     postRoots.clear();
     visiblePosts.clear();
@@ -98,7 +140,6 @@
     state.pendingLike = null;
     state.scrolling = false;
     state.adPrimed = false;
-    state.lastAdHideAt = -1e9;
     invalidateRects();
     if (resources.styleTag) resources.styleTag.disabled = true;
     if (typeof teardownVideoSeekBar === "function") teardownVideoSeekBar();
@@ -107,6 +148,8 @@
     invalidateCache();
   }
   let navPumpTimer = 0;
+  let navMediaRaf = 0;
+  let coveredFeed = null;
   function isOverlayPostRoute(path) {
     return /^\/(?:[^/]+\/(?:posts|videos)|groups\/[^/]+\/permalink|permalink\.php|photo)\b/i.test(path || "");
   }
@@ -114,11 +157,16 @@
     if (!document.body) return;
     const href = window.location.href;
     if (href === state.lastHref) return;
+    const previousPath = state.lastPath;
+    const fromHome = !!state.lastHref && isHomeFeedPath(previousPath);
+    const mediaRoute = getNativeMediaRouteKind();
+    viewingFromHome = !!mediaRoute && (fromHome || viewingFromHome);
     state.lastHref = href;
-    // 路由切換或由影片頁返回動態牆時，強制全域停播所有非 PiP 影片
-    if (typeof pauseAllVideos === "function") pauseAllVideos(null);
+    // 同步階段零強制重排：不在此呼叫 findPrimaryNativeVideo / querySelectorAll("img")，以免阻塞 FB pushState 渲染
     if (typeof hideVideoSeekBar === "function") hideVideoSeekBar();
-    if (typeof syncNativeMediaViewerToolbar === "function") syncNativeMediaViewerToolbar();
+    if (!mediaRoute && typeof hideNativeMediaViewerImmediate === "function") {
+      hideNativeMediaViewerImmediate();
+    }
     const path = window.location.pathname;
     const pathChanged = path !== state.lastPath;
     state.lastPath = path;
@@ -128,40 +176,57 @@
     state.pendingLike = null;
     state.scrolling = false;
     state.adPrimed = false;
-    state.lastAdHideAt = -1e9;
     if (navPumpTimer) {
       clearTimeout(navPumpTimer);
       navPumpTimer = 0;
+    }
+    if (navMediaRaf) {
+      cancelAnimationFrame(navMediaRaf);
+      navMediaRaf = 0;
     }
     if (state.isActivePage) {
       if (!wasActive) setupObservers();
       createControlPanel();
       setPanelVisibility(true);
-      const isModalNav = wasActive && pathChanged && isOverlayPostRoute(path) && !!document.querySelector('[role="feed"]');
+      const overlay = mediaRoute || isOverlayPostRoute(path);
+      const feed = wasActive ? document.querySelector('[role="feed"]') : null;
+      const sameFeed = !!feed && coveredFeed?.deref() === feed;
+      if (fromHome && overlay && feed) coveredFeed = new WeakRef(feed);
+      if (!overlay) coveredFeed = null;
+      const isModalNav = !!(overlay && feed && (fromHome || sameFeed)) || (sameFeed && isHomeFeedPath());
       if (!isModalNav) {
         invalidateRects();
         applyMultiColumnCSS();
         applyCleanerCSS();
         clearAllReelPlayingStates();
-        applyLoginWallRemoval();
         if (!wasActive || pathChanged) state.fullSeedPending = true;
         if (!wasActive) refreshVideoList();
       }
       syncCycleTimer(false);
-      // 讓出主執行緒，避免在 Facebook history.pushState 堆疊內同步重掃卡死貼文燈箱渲染
+      // 讓出主執行緒一個畫面幀後再處理影片互斥與媒體頁工具列，避免卡住 FB 路由轉場
+      navMediaRaf = requestAnimationFrame(() => {
+        navMediaRaf = 0;
+        if (!state.isActivePage || window.location.href !== href) return;
+        const curMediaRoute = getNativeMediaRouteKind();
+        pauseAllVideos(curMediaRoute === "video" || curMediaRoute === "reel" ? findPrimaryNativeVideo() : null);
+        if (typeof syncNativeMediaViewerToolbar === "function") syncNativeMediaViewerToolbar();
+      });
+      // 延後補掃互動元素，讓 Facebook React 先完成貼文燈箱／媒體頁首幀掛載
       navPumpTimer = setTimeout(() => {
         navPumpTimer = 0;
         if (state.isActivePage && !isDocumentTrulyHidden()) {
+          if (!isModalNav) applyLoginWallRemoval();
           pump(!isModalNav);
           if (typeof syncNativeMediaViewerToolbar === "function") syncNativeMediaViewerToolbar();
         }
-      }, isModalNav ? 180 : 80);
+      }, isModalNav ? 200 : 100);
     } else if (wasActive) {
       teardownActivePage();
     }
   }
   function onVisibility() {
     if (isDocumentTrulyHidden()) {
+      handleMediaViewerScroll();
       if (typeof pauseAllVideos === "function") pauseAllVideos(null);
       return;
     }
@@ -169,7 +234,8 @@
       handleNavigation();
       return;
     }
-    pump(true);
+    scheduleViewerLayout();
+    pump(false);
     syncCycleTimer(false);
   }
   function cleanupResources() {
@@ -219,7 +285,6 @@
     state.lastPath = "";
     userUnlikedIds.clear();
     autoClickedLikeIds.clear();
-    resources.videos.clear();
   }
   function handlePageHide(event) {
     if (!event.persisted) cleanupResources();
@@ -235,7 +300,6 @@
     if (state.isActivePage) {
       setupObservers();
       state.fullSeedPending = true;
-      refreshVideoList();
       syncCycleTimer(false);
       pump(true);
     }
@@ -258,6 +322,8 @@
       registerEventListener(window, "scrollend", handleVideoGuardScroll, { passive: true, capture: true });
     }
     registerEventListener(document, "mouseover", handleMouseOver, { passive: true });
+    registerEventListener(document, "pointerleave", handleMediaViewerScroll, { passive: true });
+    registerEventListener(document, "pointercancel", handleMediaViewerScroll, { passive: true });
     registerEventListener(document, "pointermove", handleSeekBarPointerMove, { passive: true });
     registerEventListener(document, "pointermove", handleMediaViewerPointerMove, { passive: true });
     registerEventListener(document, "pointerdown", handleMediaViewerPointerDown, { capture: true });
@@ -267,34 +333,30 @@
     registerEventListener(document, "click", handleMediaViewerClick, { capture: true });
     registerEventListener(document, "dblclick", handleMediaViewerDblClick, { capture: true });
     registerEventListener(document, "click", handleLinkClickSanitize, { capture: true });
-    registerEventListener(document, "mouseover", handleLinkClickSanitize, { passive: true, capture: true });
     registerEventListener(document, "mousedown", handleLinkClickSanitize, { passive: true, capture: true });
     registerEventListener(document, "focusin", handleLinkClickSanitize, { passive: true, capture: true });
     registerEventListener(document, "keydown", handleCommentSortHotkey);
     registerEventListener(window, "keydown", handleGlobalStopKeydown, { capture: true });
     registerEventListener(window, "keydown", handleMediaViewerKeydown, { capture: true });
     registerEventListener(window, "keydown", handleMediaHotkeys, { capture: true });
-    registerEventListener(document, "play", handleVideoPlay, { passive: true, capture: true });
-    registerEventListener(document, "playing", handleVideoPlay, { passive: true, capture: true });
-    registerEventListener(document, "loadedmetadata", handleVideoPlay, { passive: true, capture: true });
-    registerEventListener(document, "volumechange", handleVideoPlay, { passive: true, capture: true });
-    registerEventListener(document, "play", handleMediaPlayEvent, { passive: true, capture: true });
-    registerEventListener(document, "playing", handleMediaRateGuard, { passive: true, capture: true });
-    registerEventListener(document, "loadedmetadata", handleMediaRateGuard, { passive: true, capture: true });
-    registerEventListener(document, "ratechange", handleMediaRateGuard, { passive: true, capture: true });
-    registerEventListener(document, "play", handleVideoGuardPlay, { capture: true });
-    registerEventListener(document, "play", handleReelVideoEvent, { passive: true, capture: true });
-    registerEventListener(document, "timeupdate", handleReelTimeUpdateForPause, { passive: true, capture: true });
-    registerEventListener(document, "timeupdate", handleNativeVideoTimeUpdate, { passive: true, capture: true });
-    registerEventListener(document, "pause", handleReelVideoEvent, { passive: true, capture: true });
-    registerEventListener(document, "ended", handleVideoEndedForPause, { passive: true, capture: true });
-    registerEventListener(document, "ended", handleNativeVideoEnded, { passive: true, capture: true });
-    registerEventListener(document, "ended", handleReelVideoEvent, { passive: true, capture: true });
-    registerEventListener(document, "play", handleSeekBarVideoEvent, { passive: true, capture: true });
-    registerEventListener(document, "playing", handleSeekBarVideoEvent, { passive: true, capture: true });
-    registerEventListener(document, "timeupdate", handleSeekBarVideoEvent, { passive: true, capture: true });
-    registerEventListener(document, "pause", handleSeekBarVideoEvent, { passive: true, capture: true });
-    registerEventListener(document, "ended", handleSeekBarVideoEvent, { passive: true, capture: true });
+    // 每個媒體事件只註冊一次，保留原本的處理順序。
+    for (const [type, handlers] of Object.entries({
+      play: [handleMediaPlayEvent, handleVideoGuardPlay, handleReelVideoEvent, handleSeekBarVideoEvent],
+      playing: [handleVideoReady, handleSeekBarVideoEvent],
+      loadedmetadata: [handleVideoReady],
+      volumechange: [handleVolumeChange],
+      ratechange: [handleMediaRateGuard],
+      timeupdate: [handleReelTimeUpdateForPause, handleNativeVideoTimeUpdate, handleSeekBarVideoEvent],
+      pause: [handleReelVideoEvent, handleSeekBarVideoEvent],
+      ended: [handleVideoEndedForPause, handleNativeVideoEnded, handleReelVideoEvent, handleSeekBarVideoEvent],
+    })) {
+      registerEventListener(document, type, event => {
+        if (!state.isActivePage || event.target?.tagName !== "VIDEO") return;
+        for (const handler of handlers) {
+          try { handler(event); } catch (error) { console.error("[FFE]", type, error); }
+        }
+      }, { passive: true, capture: true });
+    }
     registerEventListener(document, "visibilitychange", onVisibility);
     registerEventListener(window, "pagehide", handlePageHide);
     registerEventListener(window, "pageshow", handlePageShow);

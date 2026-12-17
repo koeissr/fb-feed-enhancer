@@ -24,14 +24,24 @@ function isDocumentTrulyHidden() {
   return !!document.hidden;
 }
 
-function isHomeFeedPath() {
-  const p = window.location.pathname;
+// 只有從首頁進入媒體檢視時延續防護，直接開影片不改變焦點語意。
+let viewingFromHome = false;
+function isHomeFeedPath(p = window.location.pathname) {
   return p === "/" || p === "" || p === "/home.php";
+}
+
+function protectHomeFeed() {
+  return state.buttons.preventRefresh && (isHomeFeedPath() || (viewingFromHome && !!getNativeMediaRouteKind()));
 }
 
 function setupPreventRefresh() {
   if (preventRefreshBound) return;
   preventRefreshBound = true;
+  // 僅取消網站程式要求的同址重載。保留重新整理鍵、上一頁、一般連結及站內路由。
+  pageWindow.navigation?.addEventListener("navigate", (event) => {
+    if (event.navigationType !== "reload" || event.userInitiated !== false || !event.cancelable) return;
+    if (protectHomeFeed() && event.destination.url === pageWindow.location.href) event.preventDefault();
+  });
 
   // 覆寫 document.hidden / visibilityState 防止 FB 定時器輪詢閒置後強制 reload
   try {
@@ -39,7 +49,7 @@ function setupPreventRefresh() {
       Object.defineProperty(document, "hidden", {
         configurable: true,
         get() {
-          if (state.buttons.preventRefresh && isHomeFeedPath()) return false;
+          if (protectHomeFeed()) return false;
           return nativeHiddenDesc.get ? nativeHiddenDesc.get.call(document) : false;
         },
       });
@@ -48,7 +58,7 @@ function setupPreventRefresh() {
       Object.defineProperty(document, "visibilityState", {
         configurable: true,
         get() {
-          if (state.buttons.preventRefresh && isHomeFeedPath()) return "visible";
+          if (protectHomeFeed()) return "visible";
           return nativeVisStateDesc.get ? nativeVisStateDesc.get.call(document) : "visible";
         },
       });
@@ -56,7 +66,7 @@ function setupPreventRefresh() {
   } catch {}
 
   const blockVisibility = (e) => {
-    if (!state.buttons.preventRefresh || !isHomeFeedPath()) return;
+    if (!protectHomeFeed()) return;
     e.stopImmediatePropagation();
     if (state.initialized) {
       onVisibility();
@@ -68,7 +78,7 @@ function setupPreventRefresh() {
 
   const blockWindowFocusBlur = (e) => {
     if (e.target !== window) return;
-    if (!state.buttons.preventRefresh || !isHomeFeedPath()) return;
+    if (!protectHomeFeed()) return;
     e.stopImmediatePropagation();
   };
   window.addEventListener("blur", blockWindowFocusBlur, true);
@@ -102,10 +112,12 @@ function switchToAllComments(forceMode = null) {
     const buttons = scope.querySelectorAll('div[role="button"]');
     for (let i = 0; i < buttons.length; i++) {
       const btn = buttons[i];
-      if (!btn.isConnected || isHiddenOrInert(btn) || isNavigationLinkElement(btn)) continue;
-      if (path && isBackgroundFeedElement(btn)) continue;
+      if (!btn.isConnected) continue;
+      // 先以純文字快篩（0 DOM 查詢），命中後才驗證可見性與導航連結，跳過 99%+ 無關按鈕
       const txt = (btn.textContent || "").trim();
       if (!txt || txt.length > 24 || !triggerRe.test(txt)) continue;
+      if (isHiddenOrInert(btn) || isNavigationLinkElement(btn)) continue;
+      if (path && isBackgroundFeedElement(btn)) continue;
       if (path) {
         switchedCommentPaths.add(path);
         trimSet(switchedCommentPaths, 200);

@@ -1,16 +1,21 @@
-function cachedQuery(key, selector) {
+function cachedQuery(key, selector, ttl = CONFIG.CACHE_TTL_MS) {
   const c = domCache[key];
   const now = performance.now();
-  if (c.els && now - c.t < CONFIG.CACHE_TTL_MS) return c.els;
+  if (c.els && now - c.t < ttl) return c.els;
   c.els = document.querySelectorAll(selector);
   c.t = now;
   return c.els;
 }
+const activeDialogsCache = { t: -1e9, list: null };
 function invalidateCache() {
   domCache.seeMore.els = null;
+  domCache.seeMoreSemantic.els = null;
   domCache.autoExpand.els = null;
   domCache.commentAction.els = null;
   domCache.likeAll.els = null;
+  activeDialogsCache.t = -1e9;
+  activeDialogsCache.list = null;
+  if (typeof invalidatePrimaryMediaCache === "function") invalidatePrimaryMediaCache();
 }
 function invalidateRects() {
   rects = new WeakMap();
@@ -53,6 +58,17 @@ function isNavigationLinkElement(el) {
 }
 const NON_MODAL_DIALOG_ARIA_RE = /(通知|Notifications|Messenger|聊天|Chat|功能表|Menu|帳號|Account|搜尋|Search|建立|Create)/i;
 function getActiveFbDialogs() {
+  const now = performance.now();
+  if (activeDialogsCache.list && now - activeDialogsCache.t < CONFIG.DIALOG_CACHE_TTL_MS) {
+    let allConnected = true;
+    for (let i = 0; i < activeDialogsCache.list.length; i++) {
+      if (!activeDialogsCache.list[i].isConnected) {
+        allConnected = false;
+        break;
+      }
+    }
+    if (allConnected) return activeDialogsCache.list;
+  }
   const dialogs = document.querySelectorAll('[role="dialog"]');
   const active = [];
   for (let i = 0; i < dialogs.length; i++) {
@@ -80,6 +96,8 @@ function getActiveFbDialogs() {
     }
     active.push(d);
   }
+  activeDialogsCache.t = now;
+  activeDialogsCache.list = active;
   return active;
 }
 function isBackgroundFeedElement(el) {
@@ -262,6 +280,8 @@ const SUGGESTED_FOLLOW_RE = /^(?:追蹤|追踪|Follow|加入|Join)$/i;
 
 function isObfuscatedHiddenNode(el) {
   if (!el || el.nodeType !== 1) return false;
+  const inline = el.getAttribute("style") || "";
+  if (inline && /display\s*:\s*none|font-size\s*:\s*0|opacity\s*:\s*0|top\s*:\s*-\d{3,}|left\s*:\s*-\d{3,}/i.test(inline)) return true;
   const st = window.getComputedStyle(el);
   if (st.display === "none" || st.visibility === "hidden") return true;
   if (parseFloat(st.opacity) === 0) return true;
@@ -270,8 +290,6 @@ function isObfuscatedHiddenNode(el) {
   if (st.position === "absolute" && (st.top === "-9999px" || st.left === "-9999px" || st.overflow === "hidden")) {
     const r = el.getBoundingClientRect();
     if ((r.width > 0 || r.height > 0) && (r.width <= 1 || r.height <= 1)) return true;
-    const inline = el.getAttribute("style") || "";
-    if (/display\s*:\s*none|font-size\s*:\s*0|opacity\s*:\s*0|top\s*:\s*-\d{3,}|left\s*:\s*-\d{3,}/i.test(inline)) return true;
   }
   return false;
 }
@@ -290,7 +308,7 @@ function extractVisibleText(el, depth = 0) {
   return out;
 }
 
-function hasVisibleSponsoredLabel(root) {
+function hasVisibleSponsoredLabel(root, organic = false) {
   if (!root || !root.isConnected) return false;
   // 1. 直接檢查 aria-label
   const ariaNodes = root.querySelectorAll('a[aria-label], span[aria-label], div[role="button"][aria-label]');
@@ -311,15 +329,17 @@ function hasVisibleSponsoredLabel(root) {
     const raw = (el.textContent || "").trim();
     if (!raw || raw.length > 64) continue;
     if (SPONSORED_TEXT_RE.test(raw)) return true;
-    // 僅對含多層子 span 或特定混淆結構的短標籤做可視文字還原，節省計算
-    if (el.querySelector("span, b")) {
+    // 有機貼文跳過遞迴 getComputedStyle 掃描，避免對正常貼文造成強制重排風暴
+    if (!organic && el.querySelector("span, b")) {
       const visible = extractVisibleText(el).replace(/[\s\u200B-\u200D\uFEFF·•]+/g, "");
       if (visible && visible.length <= 20 && SPONSORED_TEXT_RE.test(visible)) return true;
     }
   }
-  for (let i = 0; i < scopes.length; i++) {
-    const visible = extractVisibleText(scopes[i]).replace(/[\s\u200B-\u200D\uFEFF·•]+/g, "");
-    if (visible && visible.length <= 24 && SPONSORED_TEXT_RE.test(visible)) return true;
+  if (!organic) {
+    for (let i = 0; i < scopes.length; i++) {
+      const visible = extractVisibleText(scopes[i]).replace(/[\s\u200B-\u200D\uFEFF·•]+/g, "");
+      if (visible && visible.length <= 24 && SPONSORED_TEXT_RE.test(visible)) return true;
+    }
   }
   return false;
 }
@@ -327,8 +347,9 @@ function hasVisibleSponsoredLabel(root) {
 function evalSponsored(root) {
   if (!root || !root.isConnected) return false;
   if (root.querySelector(CONFIG.AD_HARD_SELECTOR)) return true;
-  if (hasVisibleSponsoredLabel(root)) return true;
-  if (!hasOrganicTime(root)) {
+  const organic = hasOrganicTime(root);
+  if (hasVisibleSponsoredLabel(root, organic)) return true;
+  if (!organic) {
     if (hasIndexedAdRole(root)) return true;
     if (hasSponsorChip(root)) return true;
     if (CONFIG.HIDE_UNLABELED && root.querySelector(CONFIG.CLIPPED_LABEL_SELECTOR) && findHideButton(root)) return true;
@@ -365,12 +386,17 @@ function adInfo(root) {
   const t = performance.now();
   let info = adCache.get(root);
   if (!info) {
-    info = { first: t, t: -1e9, v: false };
+    info = { first: t, t: -1e9, v: false, checks: 0, cc: -1 };
     adCache.set(root, info);
   }
-  if (!info.v && t - info.t >= CONFIG.AD_CACHE_TTL) {
+  const cc = root.childElementCount;
+  const settled = info.checks >= 2 && t - info.first >= CONFIG.AD_SETTLE_MS && info.cc === cc;
+  const ttl = settled ? CONFIG.AD_STABLE_CACHE_TTL : CONFIG.AD_CACHE_TTL;
+  if (!info.v && t - info.t >= ttl) {
     info.v = evalSponsored(root);
     info.t = t;
+    info.checks++;
+    info.cc = cc;
   }
   return info;
 }
@@ -379,12 +405,17 @@ function suggestedInfo(root) {
   const t = performance.now();
   let info = suggestedCache.get(root);
   if (!info) {
-    info = { first: t, t: -1e9, v: false };
+    info = { first: t, t: -1e9, v: false, checks: 0, cc: -1 };
     suggestedCache.set(root, info);
   }
-  if (!info.v && t - info.t >= CONFIG.AD_CACHE_TTL) {
+  const cc = root.childElementCount;
+  const settled = info.checks >= 2 && t - info.first >= CONFIG.AD_SETTLE_MS && info.cc === cc;
+  const ttl = settled ? CONFIG.AD_STABLE_CACHE_TTL : CONFIG.AD_CACHE_TTL;
+  if (!info.v && t - info.t >= ttl) {
     info.v = evalSuggested(root);
     info.t = t;
+    info.checks++;
+    info.cc = cc;
   }
   return info;
 }
@@ -436,7 +467,7 @@ function markScroll(e) {
 function markScrollEnd(e) {
   markScroll(e);
   state.scrolling = false;
-  pump(true);
+  pump(false);
 }
 function isScrolling(t) {
   return state.scrolling && t - state.scrollT < CONFIG.SCROLL_GATE_MS;

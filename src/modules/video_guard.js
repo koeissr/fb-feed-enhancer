@@ -145,7 +145,7 @@
   function isBlockedAdOrFilteredVideo(v) {
     if (!v || v.tagName !== "VIDEO" || !v.isConnected) return false;
     if (isPiPVideo(v)) return false;
-    if (v.getAttribute("data-ffe-blocked-video") === "1") return true;
+    if (v.closest('[data-ffe-ad-hidden="1"]')) return true;
     if (v.closest('[data-ffe-filtered="1"], [data-ffe-stories-reels="1"]')) return true;
     if (state.buttons.adHide && typeof isAdRoot === "function") {
       const card = v.closest('[role="article"], [aria-posinset]');
@@ -162,14 +162,9 @@
     return false;
   }
 
-  function silenceVideoElement(v, markBlocked = true) {
+  function silenceVideoElement(v) {
     if (!v || v.tagName !== "VIDEO") return;
     if (isPiPVideo(v)) return;
-    if (markBlocked) {
-      try {
-        v.setAttribute("data-ffe-blocked-video", "1");
-      } catch {}
-    }
     try {
       v.autoplay = false;
     } catch {}
@@ -192,13 +187,13 @@
   function silenceBlockedVideosIn(container) {
     if (!container || container.nodeType !== 1) return;
     if (container.tagName === "VIDEO") {
-      silenceVideoElement(container, true);
+      silenceVideoElement(container);
       return;
     }
     const vids = container.querySelectorAll ? container.querySelectorAll("video") : null;
     if (!vids || !vids.length) return;
     for (let i = 0; i < vids.length; i++) {
-      silenceVideoElement(vids[i], true);
+      silenceVideoElement(vids[i]);
     }
   }
 
@@ -221,7 +216,7 @@
       const v = videos[i];
       if (isPiPVideo(v)) continue;
       if (isBlockedAdOrFilteredVideo(v)) {
-        silenceVideoElement(v, true);
+        silenceVideoElement(v);
         continue;
       }
       if (!v.paused && !isVideoInViewport(v)) {
@@ -249,7 +244,7 @@
     if (isPiPVideo(v)) return;
     // 第一防線：被屏蔽廣告或隱藏貼文之影片一律強制消音停播
     if (isBlockedAdOrFilteredVideo(v)) {
-      silenceVideoElement(v, true);
+      silenceVideoElement(v);
       return;
     }
     // 第二防線：防循環播畢後防止 FB JS 強制重播

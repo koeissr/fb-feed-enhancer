@@ -22,7 +22,7 @@
 
     const BUFFER_PX = 1800;
     const WrappedIO = function (callback, options) {
-      if (!internalIOCreating && state.buttons.expandVirtualBuffer && (!options || !options.root)) {
+      if (!internalIOCreating && state.buttons.expandVirtualBuffer && state.buttons.columns && (!options || !options.root)) {
         const nextOpts = options ? Object.assign({}, options) : {};
         const curVertical = parseVerticalMarginPx(nextOpts.rootMargin);
         if (curVertical < BUFFER_PX) {
