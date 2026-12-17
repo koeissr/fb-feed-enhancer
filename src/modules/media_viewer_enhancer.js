@@ -608,10 +608,18 @@ function findNativeNavButton(dir) {
       '[role="button"][aria-label="Next"]',
     ];
   for (let i = 0; i < selectors.length; i++) {
-    const btn = document.querySelector(selectors[i]);
-    if (btn && btn.isConnected) {
+    const btns = document.querySelectorAll(selectors[i]);
+    for (let j = 0; j < btns.length; j++) {
+      const btn = btns[j];
+      if (!btn || !btn.isConnected) continue;
+      // 嚴格排除底層動態牆、右側欄、隱藏或惰性節點與本腳本 UI，杜絕單圖貼文誤抓背景「下一個」鈕
+      if (btn.closest('[role="feed"], [role="complementary"], [aria-hidden="true"], [inert], #ffe-mv-toolbar, #ffe-mv-bottom-nav, .ww-rail, .ffe-drawer, #ffe-settings-modal')) {
+        continue;
+      }
       const r = btn.getBoundingClientRect();
-      if (r.width > 12 && r.height > 12) return btn;
+      if (r.width > 12 && r.height > 12 && r.bottom > 0 && r.top < (window.innerHeight || 900)) {
+        return btn;
+      }
     }
   }
   return null;
@@ -1254,6 +1262,7 @@ function isSingleMediaView(kind) {
   const k = kind || getNativeMediaRouteKind();
   if (!k) return true;
   if (k === "reel") return true;
+  if (mvState.albumTotalKnown && mvState.albumTotal <= 1) return true;
   const hasNav = !!(findNativeNavButton("prev") || findNativeNavButton("next"));
   return !hasNav && mvState.albumTotal <= 1;
 }
