@@ -1,5 +1,39 @@
 # Changelog
 
+## v3.0.0 (2026-12-17)
+
+### Changed
+- **媒體檢視架構全面重構（路線 B：廢除自建幻燈片，全面改用 Facebook 官方媒體頁＋頂部操控列）**：
+  - 廢除 `src/modules/image_lightbox.js`，重構為 `src/modules/media_viewer_enhancer.js`。滑鼠游標靜止於動態牆貼文、貼文觀看留言對話窗（`[role="dialog"]`）或官方媒體頁右側留言串之圖片／影片（含無 `<a>` 連結之單一 Reel 貼文外層互動容器）預設 **800ms**（抽屜可調 400–1200ms，亦支援 `Shift+Hover` 與右上角 `🔍` 按鈕模式）時，自動進入官方 `/photo`、`/videos/`、`/reel/` 檢視頁，天然保留 100% 官方最高原圖畫質、原生相簿順序與右側留言串。
+  - **官方媒體頁頂部操控列與中央下方 `‹/›` 導覽列**：
+    - 採用「左側黑色舞台幾何中軸鎖定＋主媒體兩幀座標穩定門檻」，等圖片／影片就緒後才定點顯示，並於右側留言欄開合或視窗縮放時同步平滑跟隨居中（`recenterViewerChrome`）。
+    - **多圖／多影音模式**：顯示頁碼計數（`2 / 8`）、`▶️ 播放 / ⏸️ 暫停`、`⏱️ 2秒 ↔ 5秒`、圖片滾輪無段縮放／拖曳／旋轉／重置、影片音量／倍速／循環單次／PiP。進入時一律預設暫停；**媒體內單擊**切換自動輪播（圖影混合無縫連播，不論是否滾輪放大圖片皆照常往下輪播不卡住，末頁延長 3 秒自動退出不循環）；**媒體內雙擊**（避開影片底部 54px 控制列）關閉返回；進場與切換輪播時於媒體正中央顯示 **80% 透明毛玻璃大字體膠囊提示 3 秒**（可於進階設定開關，關閉後不顯示且不占用倒數秒數）。
+    - **單圖／單影／Reel 簡潔模式**：自動隱藏頁碼與輪播按鈕且不顯示輪播提示，**媒體內單擊直接退出返回上一頁**。
+    - 進入官方 `/videos/` 與 `/reel/` 頁自動起播，並於音量啟用時同步觸發原生取消靜音鈕（含 320ms 延遲補檢）避免靜音回彈。
+- **下架「動態牆影片懸浮播放（`hoverPlayVideo`）」並精簡進階設定**：
+  - 移除與懸浮檢視衝突的 `hover_video.js` 動態牆懸浮播放與 `window.blur` 誤停播邏輯，保留並重構為純底層防護模組 `src/modules/video_guard.js`（廣告／隱藏貼文消音、單一播放互斥、捲動出視口停播、PiP 優先保護）。
+  - 移除進階設定彈窗中與左下角抽屜重複的 6 個開關（`adHide`、`hideSuggested`、`hoverPlayVideo`、`videoHotkeys`、`imageLightbox`、`reelPauseOnEnd`）與 `lightboxAutoExit`，改為單一控制點架構。
+- **權限宣告與多語系說明誠實對齊**：
+  - 為支援一鍵下載，新增 `@grant GM_download`、`@grant GM_xmlhttpRequest`、`@connect fbcdn.net`、`@connect facebook.com`，並將所有語系 `@description*` 改為明確揭露「僅於一鍵下載時直連 `fbcdn.net`／`facebook.com`，零第三方外傳」。
+
+### Added
+- **頂部工具列一鍵下載圖片與影片／Reels（`D2`）**：
+  - 圖片模式一鍵下載當前官方頁最高解析原圖。
+  - 影片／Reels 模式採四層解析管線（直連 `src` → `<video>` React Fiber 樹直讀 → 頁面 `<script>` JSON → 同源 SSR HTML 與 Performance 備援），並內建 `efg=` Base64 音軌過濾與 DASH XML `video/*` 視訊軌提取，杜絕黑畫面純音軌假影片，支援私人社團與 SPA 切頁。
+- **Photo／Video／Reel 一體化右側留言欄展開開關（`reelsAutoOpenComments`，預設開啟）**：
+  - 開啟時，三種媒體檢視頁皆展開右側留言欄（`/reel/` 自動點擊展開，搭配 400ms 重試最多 8 次與四重已展開防呆避免第 2 則誤收合）；關閉時，Photo／Video／Reel 一律以非破壞式隱藏右側留言欄，並讓工具列與舞台自動置中。
+- **Photo／Video／Reel 中央 3 秒提示膠囊開關（`mediaCenterToast`，預設開啟）**：
+  - 於進階設定提供獨立開關；取消勾選後不再顯示中央大字提示膠囊，輪播倒數直接 0ms 啟動不占用獨占秒數。
+
+### Fixed
+- **修復官方媒體頁右側欄自動按讚失效與心情選單彈出**：`feed_engine.js` 補齊新版無 `.x5ve5x3` 緊湊讚按鈕之語意辨識，並擴大 `dismissReactionDock` 涵蓋向上 4 層父容器立即消弭心情選單。
+- **修復 PiP 子母畫面穿透與 `ESC` 衝突**：PiP 播放期間嚴格暫停下層 Hover 觸發；調整全域 `keydown` 註冊順序，使 PiP 下按 `ESC` 優先退出 PiP 且不破壞母畫面輪播與縮放狀態。
+- **修復跨模組衝突與全案原碼淨化（8 項衝突＋重複掃描＋死碼清零）**：
+  - 修復全域「所有影片播完暫停（`reelPauseOnEnd`）」與官方媒體頁「🔁 循環／▶️ 輪播」互搶導致影片卡在結尾或循環失效問題。
+  - 修復 `←`/`→` 影片快進退快捷鍵在官方 `/photo` 頁誤抓背景動態牆影片劫持原生切圖問題。
+  - 修復 Reels 標題自動隱藏 CSS 因 `pointer-events:none` 導致懸停永不恢復，以及 `/reel/` 展開留言時誤隱藏右側留言文字問題。
+  - 修復多欄模式 `footer{display:none}` 架空 `cleanLeftFooter` 設定、修復 `hideSuggested` 按鈕漏接 `syncCycleTimer`、修復面板重建抽屜與事件累積；消除 `runCycle()` 與 `processAllVideos()` 重複迴圈，並清零全部 v2.x 死函式、死設定與幽靈符號。
+
 ## v2.9.0 (2026-12-16)
 
 ### Added

@@ -92,6 +92,13 @@
     return true;
   }
 
+  function clearScrollRecoveryTimer() {
+    if (wakeTimer) {
+      clearTimeout(wakeTimer);
+      wakeTimer = 0;
+    }
+  }
+
   function handleScrollUpRecovery() {
     if (!state.isActivePage || !state.buttons.columns) return;
     const curY = window.scrollY;

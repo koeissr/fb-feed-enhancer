@@ -65,14 +65,9 @@ function setupPreventRefresh() {
   // 提前至 window 捕獲階段攔截，比 document 更早阻斷 FB 監聽器
   window.addEventListener("visibilitychange", blockVisibility, true);
   window.addEventListener("webkitvisibilitychange", blockVisibility, true);
-  document.addEventListener("visibilitychange", blockVisibility, true);
-  document.addEventListener("webkitvisibilitychange", blockVisibility, true);
 
   const blockWindowFocusBlur = (e) => {
     if (e.target !== window) return;
-    if (e.type === "blur" && typeof handleWindowBlurStop === "function") {
-      handleWindowBlurStop();
-    }
     if (!state.buttons.preventRefresh || !isHomeFeedPath()) return;
     e.stopImmediatePropagation();
   };

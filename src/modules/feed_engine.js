@@ -168,7 +168,6 @@
     for (const v of resources.videos) {
       if (!v.isConnected) resources.videos.delete(v);
     }
-    trimSet(expandedPostKeys, CONFIG.MAX_EXPANDED_KEYS);
     trimSet(postRoots, CONFIG.MAX_POST_ROOTS);
   }
   const NATIVE_UNMUTE_RE = /(取消靜音|取消静音|開啟聲音|开启声音|打開聲音|打开声音|開啟音效|开启音效|打開音效|打开音效|已靜音|已静音|Audio is muted|Click to unmute|Unmute)/i;
@@ -253,10 +252,7 @@
     if (document.body) {
       const list = document.querySelectorAll("video");
       for (let i = 0; i < list.length; i++) {
-        if (list[i].isConnected) {
-          resources.videos.add(list[i]);
-          applyVolumeTo(list[i]);
-        }
+        if (list[i].isConnected) resources.videos.add(list[i]);
       }
     }
     for (const v of resources.videos) {
@@ -269,7 +265,12 @@
     const v = e.target;
     if (!v || v.tagName !== "VIDEO") return;
     if (state.buttons.volume && !guardingVolume.has(v)) {
-      adoptVideo(v);
+      if (e.type === "volumechange") {
+        resources.videos.add(v);
+        applyVolumeTo(v);
+      } else {
+        adoptVideo(v);
+      }
     }
   }
   function getLikeButtonId(button) {
@@ -329,7 +330,6 @@
     rec.t = t;
     if (rec.n >= SEE_MORE_MAX_ATTEMPTS) {
       expandedSeeMore.add(el);
-      if (root) expandedRoots.add(root);
     }
     safeClick(el);
     return true;
@@ -459,10 +459,36 @@
     if (isPostLike(el) && !isOrganicReady(getPostRoot(el))) return false;
     return true;
   }
+  function dismissReactionDock(button) {
+    if (!button || !button.isConnected) return;
+    const targets = [];
+    let cur = button;
+    for (let d = 0; d < 4 && cur && cur !== document.body; d++, cur = cur.parentElement) {
+      targets.push(cur);
+    }
+    const evTypes = [
+      ["pointerout", PointerEvent, true],
+      ["mouseout", MouseEvent, true],
+      ["pointerleave", PointerEvent, false],
+      ["mouseleave", MouseEvent, false],
+    ];
+    for (let i = 0; i < targets.length; i++) {
+      const t = targets[i];
+      for (let j = 0; j < evTypes.length; j++) {
+        const [type, Ctor, bubbles] = evTypes[j];
+        try {
+          t.dispatchEvent(new Ctor(type, { bubbles, cancelable: false, relatedTarget: document.body }));
+        } catch {}
+      }
+    }
+  }
   function executeLike(button, id, t) {
     if (!button.isConnected || !state.isActivePage) return;
     recentlyClicked.add(button);
+    dismissReactionDock(button);
     safeClick(button);
+    dismissReactionDock(button);
+    setTimeout(() => dismissReactionDock(button), 80);
     if (id) {
       autoClickedLikeIds.add(id);
       trimSet(autoClickedLikeIds, CONFIG.MAX_ID_CACHE);
@@ -507,19 +533,15 @@
     }
     return false;
   }
-  function hideNextAd() {
-    // 方案 A：由 applyExtraContentFilters() 以 0ms CSS 直接隱藏贊助文與推薦貼文並消音殘留影片，不再模擬點擊 X 按鈕
-    return applyExtraContentFilters() > 0;
-  }
   function runCycle() {
     if (!state.isActivePage || isDocumentTrulyHidden()) return;
     const t = performance.now();
+    // pump(true) 已內含 applyExtraContentFilters() 與 state.adPrimed = true，先執行一次即可避免重複全頁掃描
+    pump(true);
     if (state.buttons.adHide || state.buttons.hideSuggested) {
-      state.adPrimed = true;
-      if (hideNextAd()) state.lastAdHideAt = t;
+      state.lastAdHideAt = t;
     }
     if (state.buttons.autoLikePost) likeNextPost(t);
-    pump(true);
   }
   function syncCycleTimer(runNow) {
     const need = state.isActivePage && (state.buttons.autoLikePost || state.buttons.adHide || state.buttons.hideSuggested);
@@ -648,6 +670,14 @@
         if (el.matches(CONFIG.POST_LIKE_SELECTOR)) {
           if (wantPostLike) tryLike(el, t);
           return;
+        }
+        // 支援官方媒體頁右側欄與新版緊湊按讚鈕（僅有圖示與數字，無舊版 .x5ve5x3 class）
+        if (el.getAttribute("role") === "button" || el.tagName === "BUTTON") {
+          const aria = (el.getAttribute("aria-label") || "").trim();
+          if (/^(?:讚|赞|Like)$/i.test(aria) && el.getAttribute("aria-pressed") !== "true") {
+            if (wantPostLike || !isPostLike(el)) tryLike(el, t);
+            return;
+          }
         }
       }
     }

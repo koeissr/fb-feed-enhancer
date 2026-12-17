@@ -57,7 +57,7 @@ function getActiveFbDialogs() {
   const active = [];
   for (let i = 0; i < dialogs.length; i++) {
     const d = dialogs[i];
-    if (!d.isConnected || d.id === "ffe-settings-modal" || d.id === "ffe-image-lightbox" || d.hasAttribute("data-ffe-ui")) continue;
+    if (!d.isConnected || d.id === "ffe-settings-modal" || d.hasAttribute("data-ffe-ui")) continue;
     if (d.hasAttribute("data-ffe-login-wall") || d.getAttribute("aria-hidden") === "true") continue;
     if (d.closest('[aria-hidden="true"], [inert]')) continue;
     const st = window.getComputedStyle(d);
@@ -103,7 +103,7 @@ function isPostSeeMore(el) {
   if (isHiddenOrInert(el) || isNavigationLinkElement(el)) return false;
   if (inCommentScope(el)) return false;
   if (el.closest(CONFIG.POST_HEADER_SELECTOR)) return false;
-  if (el.closest(".ww-rail, .ffe-drawer, #ffe-settings-modal, #ffe-image-lightbox, #ffe-img-zoom-btn")) return false;
+  if (el.closest(".ww-rail, .ffe-drawer, #ffe-settings-modal, #ffe-mv-toolbar, #ffe-mv-bottom-nav, #ffe-img-zoom-btn")) return false;
   const txt = (el.textContent || "").trim();
   if (!txt || txt.length > 20 || !SEE_MORE_TEXT_RE.test(txt)) return false;
   if (el.closest(CONFIG.STORY_MSG_SELECTOR)) return true;
@@ -192,23 +192,6 @@ function postSignature(root) {
   }
   postSigCache.set(root, sig);
   return sig;
-}
-function seeLockKeys(el, root) {
-  const keys = [];
-  const sig = postSignature(root);
-  if (sig) keys.push(sig);
-  let node = el;
-  let level = 0;
-  while (node && node.nodeType === 1 && level < CONFIG.SEE_ID_LEVELS) {
-    const id = node.getAttribute("id");
-    if (id) {
-      if (node.querySelectorAll(CONFIG.POST_HEADER_SELECTOR).length <= 1) keys.push(`i:${id}`);
-      break;
-    }
-    node = node.parentElement;
-    level++;
-  }
-  return keys;
 }
 function postKeyOf(el) {
   const root = getPostRoot(el);
@@ -376,10 +359,6 @@ function evalSuggested(root) {
     }
   }
   return false;
-}
-
-function evalAd(root) {
-  return evalSponsored(root);
 }
 
 function adInfo(root) {

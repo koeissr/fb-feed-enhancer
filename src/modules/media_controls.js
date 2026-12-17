@@ -53,14 +53,12 @@
     if (document.pictureInPictureElement && document.pictureInPictureElement.tagName === "VIDEO") {
       return document.pictureInPictureElement;
     }
-    // 2. 次優先：目前滑鼠正懸浮於播放畫面的影片
-    if (typeof activeHoverVideo !== "undefined" && activeHoverVideo && activeHoverVideo.isConnected) {
-      if (typeof isBlockedOrHiddenVideo !== "function" || !isBlockedOrHiddenVideo(activeHoverVideo)) {
-        return activeHoverVideo;
-      }
+    // 若正在官方相片檢視頁，絕不回退去抓取背景動態牆影片（避免左右鍵劫持切圖）
+    if (typeof getNativeMediaRouteKind === "function" && getNativeMediaRouteKind() === "photo") {
+      return null;
     }
     const list = Array.from(document.querySelectorAll("video")).filter(
-      (v) => v.isConnected && (typeof isBlockedOrHiddenVideo !== "function" || !isBlockedOrHiddenVideo(v)),
+      (v) => v.isConnected && !isBlockedOrHiddenVideo(v),
     );
     if (!list.length) return null;
     const vh = window.innerHeight || 900;
@@ -127,11 +125,10 @@
       if (v.disablePictureInPicture) v.disablePictureInPicture = false;
       const ensurePiPPlaying = () => {
         if (!v || !v.isConnected) return;
-        if (typeof endedPausedVideos !== "undefined") endedPausedVideos.delete(v);
-        if (typeof manualPlayingVideos !== "undefined") manualPlayingVideos.add(v);
+        endedPausedVideos.delete(v);
         if (state.buttons.volume) {
-          if (typeof applyVolumeTo === "function") applyVolumeTo(v);
-          if (typeof unmuteVideoViaNativeButton === "function") unmuteVideoViaNativeButton(v);
+          applyVolumeTo(v);
+          unmuteVideoViaNativeButton(v);
         }
         if (v.paused) {
           try {
@@ -154,12 +151,12 @@
 
   function applyReelLoopPolicyTo(v) {
     if (!v || v.tagName !== "VIDEO" || !v.isConnected) return;
-    if (v.getAttribute("data-ffe-lightbox-video") === "1") return;
-    if (typeof isBlockedOrHiddenVideo === "function" && isBlockedOrHiddenVideo(v)) return;
+    if (typeof isNativeVideoAutoControlActive === "function" && isNativeVideoAutoControlActive(v)) return;
+    if (isBlockedOrHiddenVideo(v)) return;
     // 防循環設定統一對齊工作列開關，全面適用動態牆所有影片、Reels 與 Watch
     if (state.buttons.reelPauseOnEnd) {
       if (v.loop) v.loop = false;
-    } else if (typeof endedPausedVideos !== "undefined") {
+    } else {
       endedPausedVideos.delete(v);
     }
   }
@@ -167,9 +164,12 @@
   function handleVideoEndedForPause(e) {
     if (!state.buttons.reelPauseOnEnd) return;
     const v = e.target;
-    if (!v || v.tagName !== "VIDEO" || v.getAttribute("data-ffe-lightbox-video") === "1") return;
+    if (!v || v.tagName !== "VIDEO") return;
+    // 禮讓官方媒體頁的循環或自動輪播控制，避免與頂部工具列互搶
+    if (typeof isNativeVideoAutoControlActive === "function" && isNativeVideoAutoControlActive(v)) return;
     if (v.loop) v.loop = false;
-    if (typeof endedPausedVideos !== "undefined") endedPausedVideos.add(v);
+    endedPausedVideos.add(v);
+    reelPausedAtEnd.set(v, getVideoSrcKey(v));
     if (!v.paused) {
       try {
         v.pause();
@@ -186,8 +186,9 @@
   function handleReelTimeUpdateForPause(e) {
     if (!state.buttons.reelPauseOnEnd) return;
     const v = e.target;
-    if (!v || v.tagName !== "VIDEO" || v.getAttribute("data-ffe-lightbox-video") === "1") return;
-    if (typeof isBlockedOrHiddenVideo === "function" && isBlockedOrHiddenVideo(v)) return;
+    if (!v || v.tagName !== "VIDEO") return;
+    if (typeof isNativeVideoAutoControlActive === "function" && isNativeVideoAutoControlActive(v)) return;
+    if (isBlockedOrHiddenVideo(v)) return;
     if (v.loop) v.loop = false;
     const srcKey = getVideoSrcKey(v);
     // 若已正常回到開頭重播，解除結尾暫停標記
@@ -199,23 +200,12 @@
       const margin = Math.min(0.4, Math.max(0.25, v.duration * 0.02));
       if (v.currentTime >= v.duration - margin && !v.paused && reelPausedAtEnd.get(v) !== srcKey) {
         reelPausedAtEnd.set(v, srcKey);
-        if (typeof endedPausedVideos !== "undefined") endedPausedVideos.add(v);
+        endedPausedVideos.add(v);
         try {
           v.pause();
         } catch {}
       }
     }
-  }
-
-  function handleReelEndedForPause(e) {
-    if (!state.buttons.reelPauseOnEnd) return;
-    const v = e.target;
-    if (!v || v.tagName !== "VIDEO" || v.getAttribute("data-ffe-lightbox-video") === "1" || !isReelContext(v)) return;
-    if (v.loop) v.loop = false;
-    reelPausedAtEnd.set(v, getVideoSrcKey(v));
-    try {
-      if (!v.paused) v.pause();
-    } catch {}
   }
 
   function handleMediaPlayEvent(e) {
@@ -298,6 +288,7 @@
       return;
     }
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      if (typeof getNativeMediaRouteKind === "function" && getNativeMediaRouteKind() === "photo") return;
       const v = findPrimaryVideo();
       if (!v) return;
       const delta = e.key === "ArrowRight" ? SEEK_SECONDS : -SEEK_SECONDS;
@@ -369,9 +360,6 @@
     }
     if (seekBarState.hoveredVideo && isSeekBarEligibleVideo(seekBarState.hoveredVideo)) {
       return seekBarState.hoveredVideo;
-    }
-    if (typeof activeHoverVideo !== "undefined" && activeHoverVideo && isSeekBarEligibleVideo(activeHoverVideo)) {
-      return activeHoverVideo;
     }
     const list = document.querySelectorAll("video");
     const vh = window.innerHeight || 900;

@@ -2,10 +2,12 @@
     const rules = [];
     // 非破壞式內容過濾隱藏規則（保護 FB 虛擬捲動結構）
     rules.push('[data-ffe-filtered="1"]{display:none !important}');
-    // Reels 播放時自動隱藏底部標題與文字遮罩（滑鼠懸停底部或暫停時恢復）
+    // 官方媒體頁（Photo / Video / Reel）關閉自動展開右側留言欄時之非破壞式隱藏
+    rules.push('[data-ffe-media-comments-hidden="1"]{display:none !important}');
+    // Reels 播放時自動隱藏底部標題與文字遮罩（滑鼠懸停底部或暫停時恢復；不設 pointer-events:none 以確保 :hover 可恢復）
     rules.push(
-      '[data-ffe-reel-playing="1"] [data-ffe-reel-overlay="1"]{opacity:0 !important;transition:opacity .25s ease !important;pointer-events:none !important}',
-      '[data-ffe-reel-playing="1"]:hover [data-ffe-reel-overlay="1"]:hover{opacity:1 !important;pointer-events:auto !important}'
+      '[data-ffe-reel-playing="1"] [data-ffe-reel-overlay="1"]{opacity:0 !important;transition:opacity .25s ease !important}',
+      '[data-ffe-reel-playing="1"] [data-ffe-reel-overlay="1"]:hover{opacity:1 !important}'
     );
     // 隱藏右側欄（贊助廣告、聯絡人、群聊）
     if (state.buttons.cleanRightRail) {

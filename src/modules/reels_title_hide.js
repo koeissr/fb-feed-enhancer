@@ -8,19 +8,25 @@
     if (!video) return null;
     return (
       video.closest('[data-pagelet*="Reel"]') ||
-      video.closest('div[role="main"]') ||
       video.closest('div[role="dialog"]') ||
+      video.closest('div[role="main"]') ||
       video.parentElement
     );
   }
 
   function markReelTitleOverlay(container, video) {
     if (!container || !video) return;
+    const vr = video.getBoundingClientRect();
     const candidates = container.querySelectorAll('[data-ad-rendering-role="story_message"], h2, [dir="auto"]');
     for (let i = 0; i < candidates.length; i++) {
       const el = candidates[i];
       if (!el.isConnected || el.contains(video)) continue;
-      if (el.closest('div[role="button"], button, input, textarea')) continue;
+      if (el.closest('div[role="button"], button, input, textarea, form, [role="complementary"], [role="article"]')) continue;
+      // 嚴格限定僅標記疊加於影片範圍內的標題文案，避免在 /reel/ 頁面誤隱藏右側留言欄文字
+      if (vr.width > 80 && vr.height > 80) {
+        const er = el.getBoundingClientRect();
+        if (er.width > 0 && (er.left > vr.right + 16 || er.right < vr.left - 16)) continue;
+      }
       const overlayBox = el.closest('[data-ad-rendering-role="story_message"]') || el.parentElement;
       if (overlayBox && !overlayBox.contains(video) && overlayBox !== container) {
         overlayBox.setAttribute("data-ffe-reel-overlay", "1");

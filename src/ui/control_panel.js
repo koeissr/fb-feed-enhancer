@@ -37,7 +37,7 @@
     }
     if (resources.lightboxLabel?.isConnected) {
       const m = state.settings.imageLightboxMode;
-      const d = typeof clampLightboxDelay === "function" ? clampLightboxDelay(state.settings.imageLightboxDelay) : 600;
+      const d = typeof clampHoverTriggerDelay === "function" ? clampHoverTriggerDelay(state.settings.imageLightboxDelay) : 800;
       resources.lightboxLabel.textContent = !state.buttons.imageLightbox
         ? "off"
         : m === "shift"
@@ -75,7 +75,7 @@
     const map = {
       layout: state.buttons.sidebar || state.buttons.columns || state.buttons.height,
       feed: state.buttons.preventRefresh || state.buttons.allComments || state.buttons.postExpand || state.buttons.otherExpand || state.buttons.adHide || state.buttons.hideSuggested || state.buttons.like || state.buttons.autoLikePost || state.buttons.hoverPad,
-      media: state.buttons.volume || state.buttons.speed || state.buttons.imageLightbox || state.buttons.hoverPlayVideo || state.buttons.videoHotkeys || state.buttons.reelPauseOnEnd,
+      media: state.buttons.volume || state.buttons.speed || state.buttons.imageLightbox || state.buttons.videoHotkeys || state.buttons.reelPauseOnEnd,
     };
     for (const [cat, hasOn] of Object.entries(map)) {
       const btn = resources.drawerTriggers?.[cat];
@@ -147,10 +147,14 @@
     for (let i = 0; i < elements.length; i++) cell.appendChild(elements[i]);
     return cell;
   }
+  let outsideDrawerListenerBound = false;
   function createControlPanel() {
     if (!state.isActivePage || !document.body) return;
     if (state.panelCreated && resources.panel?.isConnected) return;
     if (resources.panel && !resources.panel.isConnected) {
+      for (const drawer of Object.values(resources.drawerContainers || {})) {
+        if (drawer?.isConnected) drawer.remove();
+      }
       resources.panel = null;
       resources.drawerContainers = {};
       resources.drawerTriggers = {};
@@ -161,6 +165,7 @@
       resources.heightLabel = null;
       resources.volLabel = null;
       resources.speedLabel = null;
+      resources.lightboxLabel = null;
       resources.likeBtn = null;
       resources.expandBtn = null;
       resources.settingsBtn = null;
@@ -243,14 +248,13 @@
     const adHideBtn = createIconButton("🚫", "adHide", () => {
       seedInteractives();
       applyExtraContentFilters();
-      syncSettingsModalValues();
       syncCycleTimer(false);
       pump(true);
     }, "隱藏贊助文（0ms 直接過濾）/ Hide Sponsored posts (instant CSS)", "ffe-btn-ad-hide");
     const hideSuggestedBtn = createIconButton("🧭", "hideSuggested", () => {
       seedInteractives();
       applyExtraContentFilters();
-      syncSettingsModalValues();
+      syncCycleTimer(false);
       pump(true);
     }, "隱藏推薦貼文（為你推薦／追蹤／加入）/ Hide Suggested posts (Follow/Join)", "ffe-btn-hide-suggested");
     const likeBtn = createIconButton("❤️", "like", () => { if (!state.buttons.like) state.pendingLike = null; }, "游標自動點讚 / Hover auto-like");
@@ -308,21 +312,10 @@
     const speedLabel = createValueLabel("ffe-label-speed");
     resources.speedLabel = speedLabel;
 
-    const hoverPlayBtn = createIconButton(
-      "▶️",
-      "hoverPlayVideo",
-      () => {
-        syncHoverPlayVideos();
-        syncSettingsModalValues();
-      },
-      "動態牆影片懸浮播放（僅限影片畫面區塊，含 Feed 內 Reels/Watch 有聲播放）/ Feed hover-to-play video",
-      "ffe-btn-hover-play",
-    );
-
     const adjustLightboxDelay = (delta) => {
-      const next = typeof clampLightboxDelay === "function"
-        ? clampLightboxDelay((state.settings.imageLightboxDelay || 600) + delta)
-        : 600;
+      const next = typeof clampHoverTriggerDelay === "function"
+        ? clampHoverTriggerDelay((state.settings.imageLightboxDelay || 800) + delta)
+        : 800;
       state.settings.imageLightboxDelay = next;
       GM_setValue("imageLightboxDelay", next);
       if (state.settings.imageLightboxMode !== "hover") {
@@ -344,13 +337,15 @@
       "🎞️",
       "imageLightbox",
       () => {
-        if (!state.buttons.imageLightbox && typeof teardownImageLightbox === "function") {
-          teardownImageLightbox();
+        if (!state.buttons.imageLightbox && typeof teardownMediaViewerEnhancer === "function") {
+          teardownMediaViewerEnhancer();
+        } else if (typeof syncNativeMediaViewerToolbar === "function") {
+          syncNativeMediaViewerToolbar();
         }
         updateNumericLabels();
         syncSettingsModalValues();
       },
-      "貼文圖片／影片懸浮全畫面幻燈片（游標靜止起算，圖外靜止自動退出，頂部整合子母畫面 PiP）/ Media hover fullscreen lightbox",
+      "圖片／影片懸浮自動開啟官方檢視頁（預設靜止 800ms，含頂部操控列與一鍵下載）/ Hover to open native media viewer",
       "ffe-btn-lightbox",
     );
     const lightboxControlGroup = createControlGroup([
@@ -363,9 +358,7 @@
     const hotkeysBtn = createIconButton(
       "⌨️",
       "videoHotkeys",
-      () => {
-        syncSettingsModalValues();
-      },
+      null,
       "影片快捷鍵（←/→ 快退快進 5 秒、[/] 調整倍速、P 子母畫面、F 全螢幕）/ Video hotkeys (←/→ 5s, [/] speed, P PiP, F fullscreen)",
       "ffe-btn-hotkeys",
     );
@@ -376,7 +369,6 @@
       () => {
         const list = document.querySelectorAll("video");
         for (let i = 0; i < list.length; i++) applyReelLoopPolicyTo(list[i]);
-        syncSettingsModalValues();
       },
       "所有影片播完自動暫停（開啟＝播完暫停不循環；關閉＝原生循環）/ Pause all videos at end instead of looping",
       "ffe-btn-reel-pause",
@@ -417,7 +409,6 @@
       createDrawerCell([volumeBtn, volumeControlGroup, volLabel]),
       createDrawerCell([speedBtn, speedControlGroup, speedLabel]),
       createDrawerCell([lightboxBtn, lightboxControlGroup, lightboxLabel]),
-      createDrawerCell([hoverPlayBtn]),
       createDrawerCell([hotkeysBtn]),
       createDrawerCell([reelPauseBtn]),
     ]);
@@ -462,18 +453,22 @@
     panel.appendChild(mediaCatBtn);
     panel.appendChild(settingsBtn);
 
-    // 僅在使用者真實點擊工具列與抽屜外部區域時才收合抽屜（徹底忽略腳本自動點擊與非人類事件）
-    const handleOutsideDrawerPointer = (e) => {
-      if (!resources.activeDrawer || suppressDrawerAutoClose) return;
-      if (e && e.isTrusted === false) return;
-      const path = typeof e.composedPath === "function" ? e.composedPath() : [];
-      const target = e.target;
-      if (path.includes(panel) || (target && panel.contains(target))) return;
-      const activeEl = resources.drawerContainers?.[resources.activeDrawer];
-      if (activeEl && (path.includes(activeEl) || (target && activeEl.contains(target)))) return;
-      closeAllDrawers();
-    };
-    registerEventListener(document, "pointerdown", handleOutsideDrawerPointer, { capture: true, passive: true });
+    // 僅在使用者真實點擊工具列與抽屜外部區域時才收合抽屜（徹底忽略腳本自動點擊與非人類事件；全域僅綁定一次）
+    if (!outsideDrawerListenerBound) {
+      outsideDrawerListenerBound = true;
+      const handleOutsideDrawerPointer = (e) => {
+        if (!resources.activeDrawer || suppressDrawerAutoClose) return;
+        if (e && e.isTrusted === false) return;
+        const path = typeof e.composedPath === "function" ? e.composedPath() : [];
+        const target = e.target;
+        const curPanel = resources.panel;
+        if (curPanel && (path.includes(curPanel) || (target && curPanel.contains(target)))) return;
+        const activeEl = resources.drawerContainers?.[resources.activeDrawer];
+        if (activeEl && (path.includes(activeEl) || (target && activeEl.contains(target)))) return;
+        closeAllDrawers();
+      };
+      registerEventListener(document, "pointerdown", handleOutsideDrawerPointer, { capture: true, passive: true });
+    }
 
     document.body.appendChild(panel);
     resources.panel = panel;

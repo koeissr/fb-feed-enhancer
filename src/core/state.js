@@ -34,13 +34,13 @@
       videoHotkeys: GM_getValue("videoHotkeysEnabled", true),
       videoSeekBar: GM_getValue("videoSeekBarEnabled", true),
       imageLightbox: GM_getValue("imageLightboxEnabled", true),
-      lightboxAutoExit: GM_getValue("lightboxAutoExitEnabled", false),
+      reelsAutoOpenComments: GM_getValue("reelsAutoOpenCommentsEnabled", true),
+      mediaCenterToast: GM_getValue("mediaCenterToastEnabled", true),
       reelPauseOnEnd: GM_getValue("reelPauseOnEndEnabled", false),
       columns: GM_getValue("columnsEnabled", false),
       height: GM_getValue("heightEnabled", false),
       hoverPad: GM_getValue("hoverPadEnabled", true),
       reelsTitleHide: GM_getValue("reelsTitleHideEnabled", true),
-      hoverPlayVideo: GM_getValue("hoverPlayVideoEnabled", false),
       expandVirtualBuffer: GM_getValue("expandVirtualBufferEnabled", true),
       cleanRightRail: GM_getValue("cleanRightRailEnabled", false),
       cleanMarketplaceTab: GM_getValue("cleanMarketplaceTabEnabled", false),
@@ -60,9 +60,9 @@
       hoverPad: GM_getValue("hoverPad", CONFIG.DEFAULT_HOVER_PAD),
       commentSortMode: GM_getValue("commentSortMode", "all"),
       imageLightboxMode: GM_getValue("imageLightboxMode", "hover"),
-      imageLightboxDelay: GM_getValue("imageLightboxDelay", 600),
+      imageLightboxDelay: GM_getValue("imageLightboxDelay", 800),
       lightboxVideoLoop: GM_getValue("lightboxVideoLoop", false),
-      lightboxPhotoAutoSec: GM_getValue("lightboxPhotoAutoSec", 0),
+      lightboxPhotoAutoSec: GM_getValue("lightboxPhotoAutoSec", 2),
       keywordBlacklist: GM_getValue("keywordBlacklist", ""),
     },
     initialized: false,
@@ -116,7 +116,6 @@
   };
   const autoClickedLikeIds = new Set();
   const userUnlikedIds = new Set();
-  const expandedPostKeys = new Set();
   const recentlyClicked = new WeakSet();
   const expandedSeeMore = new WeakSet();
   const replyExpanded = new WeakSet();
@@ -126,7 +125,6 @@
   const seeScopeCache = new WeakMap();
   const rootCache = new WeakMap();
   const postSigCache = new WeakMap();
-  const seeClickAt = new WeakMap();
   const pendingRoots = new Set();
   const pendingUnlike = new Map();
   const observedInteractives = new Set();
@@ -135,7 +133,6 @@
   const categories = new WeakMap();
   const postLikeCache = new WeakMap();
   const hideCache = new WeakMap();
-  const adAttempts = new WeakMap();
   const visibleLikes = new Set();
   const visiblePostLikes = new Set();
   const visibleSeeMore = new Set();
@@ -147,10 +144,8 @@
   const postKeys = new WeakMap();
   const adCache = new WeakMap();
   const pageScroll = { x: 0, y: 0 };
-  const lastPointer = { x: -1, y: -1 };
   const seeAttempts = new WeakMap();
   const suggestedCache = new WeakMap();
-  let expandedRoots = new WeakSet();
   let rects = new WeakMap();
   let containers = new WeakMap();
   let postSeq = 0;
