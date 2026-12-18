@@ -7,7 +7,7 @@
 // @name:zh-HK         Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
 // @name:zh-TW         Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
 // @namespace          https://github.com/koeissr/fb-feed-enhancer
-// @version            3.2.3
+// @version            3.2.4
 // @description        All-in-one Facebook userscript with 10+ upgrades: multi-column scroll fix, hover-to-open native media viewer with centered toolbar (zoom, rotate, slideshow, one-click photo/video download, Reels auto-open comments), block tab auto-refresh, All/Newest comments, media suite (seek bar/speed/PiP/no-loop), UI cleaner, guest login-wall bypass, link sanitizer & Ad/Meta AI/keyword filter. Local-only (download connects only to fbcdn/facebook). Based on Dxzy's Worker's Wisdom DX (MIT).
 // @description:en     All-in-one Facebook userscript with 10+ upgrades: multi-column scroll fix, hover-to-open native media viewer with centered toolbar (zoom, rotate, slideshow, one-click photo/video download, Reels auto-open comments), block tab auto-refresh, All/Newest comments, media suite (seek bar/speed/PiP/no-loop), UI cleaner, guest login-wall bypass, link sanitizer & Ad/Meta AI/keyword filter. Local-only (download connects only to fbcdn/facebook). Based on Dxzy's Worker's Wisdom DX (MIT).
 // @description:zh-CN  1 个本地脚本整合 10+ 项 FB 核心增强：多栏排版防回滚、贴文/评论图影悬停自动进入官方媒体页并挂载顶部操控列（滚轮缩放/旋转/自动轮播/一键下载图影/Reels 自动展开评论）、防切标签页自动刷新、默认切换全部/最新评论、完整视频强化（可点进度条/倍速/PiP/防重播）、界面净化、去登录墙、外链净化与广告/Meta AI/关键词黑名单。下载仅直连 fbcdn/facebook，零第三方外传。改编自 Worker's Wisdom DX (MIT)。
@@ -6771,9 +6771,17 @@ function initStyleTag() {
   const ui = document.createElement("style");
   ui.id = "fb-worker-wisdom-ui";
   ui.textContent = [
-    ".ww-rail.ffe-brand-panel{position:relative;display:flex;align-items:center;flex:0 0 40px;margin:0 8px 0 0;padding:0;border:0;background:transparent;opacity:1 !important;z-index:9999;font-family:system-ui,sans-serif}",
+    ".ww-rail.ffe-brand-panel{position:relative;display:flex;align-items:center;flex:0 0 auto;margin:0 8px 0 0;padding:0;border:0;background:transparent;opacity:1 !important;z-index:9999;font-family:system-ui,sans-serif}",
     ".ww-rail.ffe-brand-fallback{position:fixed;right:204px;top:8px;margin:0}",
-    ".ffe-brand-panel #ffe-settings-btn{display:flex;align-items:center;justify-content:center;width:40px;height:40px;min-width:40px;padding:0;border:0 !important;border-radius:50%;overflow:hidden;cursor:pointer}",
+    ".ffe-brand-panel #ffe-settings-btn{display:flex;align-items:center;justify-content:center;gap:7px;width:auto;height:40px;min-width:40px;padding:0 12px 0 0;border:1px solid #8BA294 !important;border-radius:22px;overflow:hidden;cursor:pointer;background:#E7EEE8;color:#3F594A;font-size:13px;font-weight:700;white-space:nowrap}",
+    ".ffe-brand-panel #ffe-settings-btn[aria-expanded=true]{box-shadow:0 0 0 2px #76918155}",
+    ".ffe-brand-panel #ffe-settings-btn img{flex-shrink:0}",
+    ".ffe-brand-chevron{font-size:12px}",
+    ".ffe-brand-intro{position:absolute;top:calc(100% + 12px);right:0;width:290px;max-width:calc(100vw - 24px);box-sizing:border-box;padding:14px;background:#F4F1EC;color:#3F594A;border:1px solid #8BA294;border-radius:12px;box-shadow:0 8px 24px #4a3e3430;font-size:13px;line-height:1.6}",
+    ".ffe-brand-intro:before{content:'';position:absolute;right:22px;top:-7px;width:12px;height:12px;background:#F4F1EC;border-left:1px solid #8BA294;border-top:1px solid #8BA294;transform:rotate(45deg)}",
+    ".ffe-brand-intro p{margin:0 0 12px}",
+    ".ffe-brand-intro button{padding:7px 12px;margin-right:8px;border:1px solid #8BA294;border-radius:7px;background:#E7EEE8;color:#3F594A;cursor:pointer;font-weight:600}",
+    "@media(max-width:1100px){.ffe-brand-panel #ffe-settings-btn{width:40px;padding:0;border-radius:50%}.ffe-brand-name,.ffe-brand-chevron{display:none}}",
     ".ffe-brand-menu{position:absolute;top:calc(100% + 10px);right:0;width:360px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 80px);overflow:auto;box-sizing:border-box;padding:14px;background:#F4F1EC;color:#4A3F35;border:1px solid #C8BCB0;border-radius:14px;box-shadow:0 10px 28px #4a3e3430}",
     ".ffe-brand-menu[hidden]{display:none !important}",
     ".ffe-brand-tabs{display:flex;gap:8px;margin-bottom:12px}",
@@ -6785,7 +6793,7 @@ function initStyleTag() {
     ".ffe-brand-control-label{flex:1;min-width:110px;font-size:12px;line-height:1.5}",
     ".ffe-brand-advanced{display:block;width:100%;margin-top:12px;padding:10px;background:#E5E5DD;color:#4A3F35;border:1px solid #C8BCB0;border-radius:8px;cursor:pointer;font-weight:600}",
     ".ffe-brand-panel button:focus-visible{outline:2px solid #769181;outline-offset:3px}",
-    "@media(max-width:520px){.ffe-brand-menu{position:fixed;top:58px;right:12px}.ww-rail.ffe-brand-fallback{right:184px}}",
+    "@media(max-width:520px){.ffe-brand-menu,.ffe-brand-intro{position:fixed;top:58px;right:12px}.ffe-brand-intro:before{display:none}.ww-rail.ffe-brand-fallback{right:184px}}",
     ".ww-rail{scrollbar-width:thin;scrollbar-color:#8A6D5D #DDD5CC;opacity:0.6 !important;transition:opacity .18s ease !important}",
     ".ww-rail:hover,.ww-rail:focus-within,.ffe-drawer:hover,.ffe-drawer:focus-within,body:has(.ww-rail:hover,.ww-rail:focus-within,.ffe-drawer:hover,.ffe-drawer:focus-within) .ww-rail,body:has(.ww-rail:hover,.ww-rail:focus-within,.ffe-drawer:hover,.ffe-drawer:focus-within) .ffe-drawer{opacity:1 !important}",
     ".ffe-rail-expandable{display:flex;flex-direction:column;gap:6px;max-height:0;opacity:0;overflow:hidden;margin-bottom:0;transform:translateY(10px);pointer-events:none;transition:max-height .16s ease-out,opacity .14s ease-out,transform .16s ease-out,margin-bottom .16s ease-out}",
@@ -6881,7 +6889,7 @@ function applyMultiColumnCSS() {
       return {
         ariaLabel: "Facebook 全能淨化與多欄增強器 進階設定",
         title: "⚙️ Facebook 全能淨化與多欄增強器 — 進階設定",
-        subtitle: "v3.2.3 控制中心｜所有設定即時生效並自動儲存",
+        subtitle: "v3.2.4 控制中心｜所有設定即時生效並自動儲存",
         closeTitle: "關閉設定視窗",
         lightboxModeLabel: "全域滑鼠懸停觸發方式與延遲（媒體頁／點讚／留言窗／分享）",
         lightboxModeDesc: "統一控管圖片影片開啟官方媒體頁、游標自動點讚、懸浮留言開關對話窗與懸浮分享複製連結之懸停觸發延遲（預設 800ms，與媒體抽屜同步）",
@@ -6940,7 +6948,7 @@ function applyMultiColumnCSS() {
     return {
       ariaLabel: "FB Feed Enhancer Advanced Settings",
       title: "⚙️ Facebook All-in-One Cleaner & Enhancer — Settings",
-      subtitle: "v3.2.3 Control Center | Changes apply immediately and auto-save",
+      subtitle: "v3.2.4 Control Center | Changes apply immediately and auto-save",
       closeTitle: "Close settings",
       lightboxModeLabel: "Global Hover Trigger Mode & Delay (Media / Like / Dialog / Share)",
       lightboxModeDesc: "Unified hover delay (default 800ms, synced with Media drawer) for media viewer, hover auto-like, comment dialog, and share link copy",
@@ -7431,8 +7439,50 @@ function applyMultiColumnCSS() {
       if (!panel.isConnected) document.body.append(panel);
       panel.classList.add("ffe-brand-fallback");
     }
+    queueBrandIntro();
   }
   let brandMountObserver = null;
+  let brandIntroTimer = 0;
+  const BRAND_INTRO_KEY = "brandMenuIntroV1Seen";
+  function dismissBrandIntro() {
+    GM_setValue(BRAND_INTRO_KEY, true);
+    clearTimeout(brandIntroTimer);
+    brandIntroTimer = 0;
+    resources.panel?.querySelector(".ffe-brand-intro")?.remove();
+  }
+  function queueBrandIntro() {
+    if (brandIntroTimer || GM_getValue(BRAND_INTRO_KEY, false)) return;
+    brandIntroTimer = setTimeout(() => {
+      brandIntroTimer = 0;
+      const panel = resources.panel;
+      if (!panel || !state.isActivePage || GM_getValue(BRAND_INTRO_KEY, false)) return;
+      if (panel.querySelector(".ffe-brand-intro")) return;
+      const blocked = [...document.querySelectorAll('[role="dialog"],[aria-modal="true"],.ffe-modal-backdrop')]
+        .some(el => !panel.contains(el) && el.getBoundingClientRect().width > 0);
+      if (!panel.isConnected || panel.classList.contains("ffe-brand-fallback") ||
+          !panel.getBoundingClientRect().width || document.hidden || blocked || getNativeMediaRouteKind()) {
+        queueBrandIntro();
+        return;
+      }
+      const zh = isZhLocale();
+      const hint = document.createElement("div");
+      hint.className = "ffe-brand-intro";
+      hint.setAttribute("role", "region");
+      hint.setAttribute("aria-label", zh ? "增強器使用提示" : "Enhancer introduction");
+      const message = document.createElement("p");
+      message.textContent = zh ? "增強器已啟用，從這裡調整排版與功能。" : "Enhancer is enabled. Adjust your layout and features here.";
+      const open = document.createElement("button");
+      open.type = "button";
+      open.textContent = zh ? "開啟選單" : "Open menu";
+      registerEventListener(open, "click", () => toggleDrawer("layout"));
+      const dismiss = document.createElement("button");
+      dismiss.type = "button";
+      dismiss.textContent = zh ? "知道了" : "Got it";
+      registerEventListener(dismiss, "click", dismissBrandIntro);
+      hint.append(message, open, dismiss);
+      panel.append(hint);
+    }, 1500);
+  }
   function createValueLabel(id) {
     const el = document.createElement("div");
     if (id) el.id = id;
@@ -7533,6 +7583,7 @@ function applyMultiColumnCSS() {
     const drawer = resources.drawerContainers?.[cat];
     const trig = resources.drawerTriggers?.[cat];
     if (!drawer || !trig) return false;
+    dismissBrandIntro();
     for (const [key, page] of Object.entries(resources.drawerContainers)) {
       page.style.display = key === cat ? "grid" : "none";
       resources.drawerTriggers[key]?.setAttribute("aria-selected", String(key === cat));
@@ -7767,8 +7818,16 @@ function applyMultiColumnCSS() {
     settingsBtn.id = "ffe-settings-btn";
     settingsBtn.className = "ffe-cat-btn ffe-logo-btn";
     settingsBtn.appendChild(createBrandLogoSvg());
+    const brandName = document.createElement("span");
+    brandName.className = "ffe-brand-name";
+    brandName.textContent = isZh ? "增強器" : "Enhancer";
+    const chevron = document.createElement("span");
+    chevron.className = "ffe-brand-chevron";
+    chevron.textContent = "▾";
+    chevron.setAttribute("aria-hidden", "true");
+    settingsBtn.append(brandName, chevron);
     settingsBtn.title = "FB Omni Enhancer";
-    settingsBtn.setAttribute("aria-label", "FB Omni Enhancer");
+    settingsBtn.setAttribute("aria-label", isZh ? "增強器選單" : "Enhancer menu");
     settingsBtn.setAttribute("aria-expanded", "false");
     settingsBtn.setAttribute("aria-controls", menu.id);
     registerEventListener(settingsBtn, "click", (e) => {
@@ -7791,6 +7850,7 @@ function applyMultiColumnCSS() {
     panel.append(settingsBtn, menu);
     registerEventListener(panel, "keydown", e => {
       if (e.key === "Escape") {
+        if (panel.querySelector(".ffe-brand-intro")) dismissBrandIntro();
         e.stopPropagation();
         closeAllDrawers();
         settingsBtn.focus();

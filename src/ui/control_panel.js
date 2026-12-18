@@ -23,8 +23,50 @@
       if (!panel.isConnected) document.body.append(panel);
       panel.classList.add("ffe-brand-fallback");
     }
+    queueBrandIntro();
   }
   let brandMountObserver = null;
+  let brandIntroTimer = 0;
+  const BRAND_INTRO_KEY = "brandMenuIntroV1Seen";
+  function dismissBrandIntro() {
+    GM_setValue(BRAND_INTRO_KEY, true);
+    clearTimeout(brandIntroTimer);
+    brandIntroTimer = 0;
+    resources.panel?.querySelector(".ffe-brand-intro")?.remove();
+  }
+  function queueBrandIntro() {
+    if (brandIntroTimer || GM_getValue(BRAND_INTRO_KEY, false)) return;
+    brandIntroTimer = setTimeout(() => {
+      brandIntroTimer = 0;
+      const panel = resources.panel;
+      if (!panel || !state.isActivePage || GM_getValue(BRAND_INTRO_KEY, false)) return;
+      if (panel.querySelector(".ffe-brand-intro")) return;
+      const blocked = [...document.querySelectorAll('[role="dialog"],[aria-modal="true"],.ffe-modal-backdrop')]
+        .some(el => !panel.contains(el) && el.getBoundingClientRect().width > 0);
+      if (!panel.isConnected || panel.classList.contains("ffe-brand-fallback") ||
+          !panel.getBoundingClientRect().width || document.hidden || blocked || getNativeMediaRouteKind()) {
+        queueBrandIntro();
+        return;
+      }
+      const zh = isZhLocale();
+      const hint = document.createElement("div");
+      hint.className = "ffe-brand-intro";
+      hint.setAttribute("role", "region");
+      hint.setAttribute("aria-label", zh ? "增強器使用提示" : "Enhancer introduction");
+      const message = document.createElement("p");
+      message.textContent = zh ? "增強器已啟用，從這裡調整排版與功能。" : "Enhancer is enabled. Adjust your layout and features here.";
+      const open = document.createElement("button");
+      open.type = "button";
+      open.textContent = zh ? "開啟選單" : "Open menu";
+      registerEventListener(open, "click", () => toggleDrawer("layout"));
+      const dismiss = document.createElement("button");
+      dismiss.type = "button";
+      dismiss.textContent = zh ? "知道了" : "Got it";
+      registerEventListener(dismiss, "click", dismissBrandIntro);
+      hint.append(message, open, dismiss);
+      panel.append(hint);
+    }, 1500);
+  }
   function createValueLabel(id) {
     const el = document.createElement("div");
     if (id) el.id = id;
@@ -125,6 +167,7 @@
     const drawer = resources.drawerContainers?.[cat];
     const trig = resources.drawerTriggers?.[cat];
     if (!drawer || !trig) return false;
+    dismissBrandIntro();
     for (const [key, page] of Object.entries(resources.drawerContainers)) {
       page.style.display = key === cat ? "grid" : "none";
       resources.drawerTriggers[key]?.setAttribute("aria-selected", String(key === cat));
@@ -359,8 +402,16 @@
     settingsBtn.id = "ffe-settings-btn";
     settingsBtn.className = "ffe-cat-btn ffe-logo-btn";
     settingsBtn.appendChild(createBrandLogoSvg());
+    const brandName = document.createElement("span");
+    brandName.className = "ffe-brand-name";
+    brandName.textContent = isZh ? "增強器" : "Enhancer";
+    const chevron = document.createElement("span");
+    chevron.className = "ffe-brand-chevron";
+    chevron.textContent = "▾";
+    chevron.setAttribute("aria-hidden", "true");
+    settingsBtn.append(brandName, chevron);
     settingsBtn.title = "FB Omni Enhancer";
-    settingsBtn.setAttribute("aria-label", "FB Omni Enhancer");
+    settingsBtn.setAttribute("aria-label", isZh ? "增強器選單" : "Enhancer menu");
     settingsBtn.setAttribute("aria-expanded", "false");
     settingsBtn.setAttribute("aria-controls", menu.id);
     registerEventListener(settingsBtn, "click", (e) => {
@@ -383,6 +434,7 @@
     panel.append(settingsBtn, menu);
     registerEventListener(panel, "keydown", e => {
       if (e.key === "Escape") {
+        if (panel.querySelector(".ffe-brand-intro")) dismissBrandIntro();
         e.stopPropagation();
         closeAllDrawers();
         settingsBtn.focus();

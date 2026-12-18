@@ -10,7 +10,7 @@
       return {
         ariaLabel: "Facebook 全能淨化與多欄增強器 進階設定",
         title: "⚙️ Facebook 全能淨化與多欄增強器 — 進階設定",
-        subtitle: "v3.2.3 控制中心｜所有設定即時生效並自動儲存",
+        subtitle: "v3.2.4 控制中心｜所有設定即時生效並自動儲存",
         closeTitle: "關閉設定視窗",
         lightboxModeLabel: "全域滑鼠懸停觸發方式與延遲（媒體頁／點讚／留言窗／分享）",
         lightboxModeDesc: "統一控管圖片影片開啟官方媒體頁、游標自動點讚、懸浮留言開關對話窗與懸浮分享複製連結之懸停觸發延遲（預設 800ms，與媒體抽屜同步）",
@@ -69,7 +69,7 @@
     return {
       ariaLabel: "FB Feed Enhancer Advanced Settings",
       title: "⚙️ Facebook All-in-One Cleaner & Enhancer — Settings",
-      subtitle: "v3.2.3 Control Center | Changes apply immediately and auto-save",
+      subtitle: "v3.2.4 Control Center | Changes apply immediately and auto-save",
       closeTitle: "Close settings",
       lightboxModeLabel: "Global Hover Trigger Mode & Delay (Media / Like / Dialog / Share)",
       lightboxModeDesc: "Unified hover delay (default 800ms, synced with Media drawer) for media viewer, hover auto-like, comment dialog, and share link copy",

@@ -11,7 +11,7 @@
 <a id="繁體中文"></a>
 ## 繁體中文
 
-**1 支腳本通吃 10+ 項電腦版 Facebook 旗艦升級（v3.2.3）**——專為 `www.facebook.com` / `web.facebook.com` 打造，100% 開源無混淆、純本機執行（一鍵下載僅直連 Facebook 官方媒體伺服器 `fbcdn.net`／`facebook.com`，絕不經由第三方下載站、零個資外傳）：
+**1 支腳本通吃 10+ 項電腦版 Facebook 旗艦升級（v3.2.4）**——專為 `www.facebook.com` / `web.facebook.com` 打造，100% 開源無混淆、純本機執行（一鍵下載僅直連 Facebook 官方媒體伺服器 `fbcdn.net`／`facebook.com`，絕不經由第三方下載站、零個資外傳）：
 
 多欄排版防回捲、**滑鼠懸停秒進官方高畫質媒體檢視頁＋置中操控列＋一鍵下載高清圖影／Reels**、**Photo／Video／Reel 右側留言欄一體掌控**、防切分頁自動重整、預設切換所有／最新留言、完整影音強化（底部可點擊進度條／倍速／PiP／快捷鍵／Reels 防重播與隱藏標題）、介面深度淨化、訪客去登入牆、外連與追蹤碼淨化、廣告／Meta AI／關鍵字黑名單，搭配清爽的 **右上角點擊展開選單**與**雙語進階設定中心**。
 
@@ -26,7 +26,7 @@
 
 ### 先前版本實機畫面預覽
 
-以下截圖保留供功能參考，尚未更新為 v3.2.3 的右上角選單。
+以下截圖保留供功能參考，尚未更新為 v3.2.4 的右上角選單。
 
 | 先前版本動態牆預覽（舊抽屜） | 媒體檢視頂部操控列 ＋ 縮放／輪播／一鍵下載 |
 | :---: | :---: |
@@ -39,7 +39,7 @@
 
 </details>
 
-### v3.2.3 全新旗艦亮點
+### v3.2.4 全新旗艦亮點
 
 - **滑鼠懸停秒開官方高畫質媒體頁**：游標停在動態牆貼文、貼文留言窗或右側留言串的圖片／影片上 0.8 秒（可調 0.4～1.2 秒，也支援 `Shift+懸停` 或點擊右上角 `🔍`），直接進入 Facebook 官方高畫質檢視頁，天然擁有 **100% 原始最高畫質、正確相簿順序與右側留言互動**。
 - **置中跟隨操控列 ＋ 單／雙擊極簡手勢**：
@@ -52,7 +52,9 @@
 
 ### 右上角 LOGO 選單與媒體工具列
 
-圓形 LOGO 位於 Facebook 右上角四個帳號圖示左側。點擊後向下展開，在同一面板切換分類；點擊外部或按 Escape 收合。官方導覽列尚未出現時暫置右上角，之後重新掛載。
+「LOGO＋增強器文字 ▾」膠囊按鈕位於 Facebook 右上角四個帳號圖示左側，視窗寬度 1100px 以下收回圓形 LOGO。點擊後向下展開，在同一面板切換分類；點擊外部或按 Escape 收合。官方導覽列尚未出現時暫置右上角，之後重新掛載。
+
+首次安裝或升級到本版會出現一次性入口提示，提供「開啟選單／知道了」。開啟選單或關閉提示後保存已讀狀態，重新整理與切頁不再提示；背景分頁、媒體檢視及其他可見對話框存在時延後顯示。
 
 影片媒體分類已移除。頂部媒體工具列集中管理音量、倍速、快捷鍵、全域播完暫停及懸停開啟；觸發模式與 400～1200ms 延遲統一在進階設定調整。全域播完暫停與檢視器循環為不同開關。
 
@@ -76,7 +78,7 @@ node scripts/build.mjs
 <a id="english"></a>
 ## English
 
-An all-in-one desktop **Facebook Cleaner & Feed Enhancer** userscript (**v3.2.3**) for `www.facebook.com` & `web.facebook.com` (Tampermonkey / Violentmonkey). 100% open-source, unminified, and **local-only** — one-click media downloads connect strictly to official Facebook servers (`fbcdn.net` / `facebook.com`) with zero third-party relays or tracking. Fully compatible with both **English and Chinese Facebook UIs**.
+An all-in-one desktop **Facebook Cleaner & Feed Enhancer** userscript (**v3.2.4**) for `www.facebook.com` & `web.facebook.com` (Tampermonkey / Violentmonkey). 100% open-source, unminified, and **local-only** — one-click media downloads connect strictly to official Facebook servers (`fbcdn.net` / `facebook.com`) with zero third-party relays or tracking. Fully compatible with both **English and Chinese Facebook UIs**.
 
 > Based on **Facebook Worker's Wisdom DX** by [Dxzy](https://greasyfork.org/scripts/535843) (MIT License), extensively refactored and expanded for the 2026 Facebook desktop interface.
 
@@ -87,9 +89,9 @@ An all-in-one desktop **Facebook Cleaner & Feed Enhancer** userscript (**v3.2.3*
    - 👉 **[Install via GitHub Raw](https://raw.githubusercontent.com/koeissr/fb-feed-enhancer/main/fb-feed-enhancer.user.js)**
    - 👉 **[Install via Greasy Fork](https://greasyfork.org/en/scripts/606416)**
 
-### What's New in v3.2.3 & Key Features
+### What's New in v3.2.4 & Key Features
 
-- Circular logo to the left of Facebook's top-right account icons. Click to open a dropdown, switch categories within one panel, and access advanced settings. Click outside or press Escape to close.
+- A logo-and-label capsule to the left of Facebook's top-right account icons, collapsing to a circular logo at 1100px or below. A one-time introduction is dismissed permanently after opening the menu or acknowledging it. Click to open a dropdown, switch categories within one panel, and access advanced settings. Click outside or press Escape to close.
 - Media controls are consolidated in the viewer toolbar. Hover mode and delay are configured in advanced settings.
 - Build syntax validation completed. Browser verification was omitted at the user's request.
 

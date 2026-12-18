@@ -8,9 +8,17 @@ function initStyleTag() {
   const ui = document.createElement("style");
   ui.id = "fb-worker-wisdom-ui";
   ui.textContent = [
-    ".ww-rail.ffe-brand-panel{position:relative;display:flex;align-items:center;flex:0 0 40px;margin:0 8px 0 0;padding:0;border:0;background:transparent;opacity:1 !important;z-index:9999;font-family:system-ui,sans-serif}",
+    ".ww-rail.ffe-brand-panel{position:relative;display:flex;align-items:center;flex:0 0 auto;margin:0 8px 0 0;padding:0;border:0;background:transparent;opacity:1 !important;z-index:9999;font-family:system-ui,sans-serif}",
     ".ww-rail.ffe-brand-fallback{position:fixed;right:204px;top:8px;margin:0}",
-    ".ffe-brand-panel #ffe-settings-btn{display:flex;align-items:center;justify-content:center;width:40px;height:40px;min-width:40px;padding:0;border:0 !important;border-radius:50%;overflow:hidden;cursor:pointer}",
+    ".ffe-brand-panel #ffe-settings-btn{display:flex;align-items:center;justify-content:center;gap:7px;width:auto;height:40px;min-width:40px;padding:0 12px 0 0;border:1px solid #8BA294 !important;border-radius:22px;overflow:hidden;cursor:pointer;background:#E7EEE8;color:#3F594A;font-size:13px;font-weight:700;white-space:nowrap}",
+    ".ffe-brand-panel #ffe-settings-btn[aria-expanded=true]{box-shadow:0 0 0 2px #76918155}",
+    ".ffe-brand-panel #ffe-settings-btn img{flex-shrink:0}",
+    ".ffe-brand-chevron{font-size:12px}",
+    ".ffe-brand-intro{position:absolute;top:calc(100% + 12px);right:0;width:290px;max-width:calc(100vw - 24px);box-sizing:border-box;padding:14px;background:#F4F1EC;color:#3F594A;border:1px solid #8BA294;border-radius:12px;box-shadow:0 8px 24px #4a3e3430;font-size:13px;line-height:1.6}",
+    ".ffe-brand-intro:before{content:'';position:absolute;right:22px;top:-7px;width:12px;height:12px;background:#F4F1EC;border-left:1px solid #8BA294;border-top:1px solid #8BA294;transform:rotate(45deg)}",
+    ".ffe-brand-intro p{margin:0 0 12px}",
+    ".ffe-brand-intro button{padding:7px 12px;margin-right:8px;border:1px solid #8BA294;border-radius:7px;background:#E7EEE8;color:#3F594A;cursor:pointer;font-weight:600}",
+    "@media(max-width:1100px){.ffe-brand-panel #ffe-settings-btn{width:40px;padding:0;border-radius:50%}.ffe-brand-name,.ffe-brand-chevron{display:none}}",
     ".ffe-brand-menu{position:absolute;top:calc(100% + 10px);right:0;width:360px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 80px);overflow:auto;box-sizing:border-box;padding:14px;background:#F4F1EC;color:#4A3F35;border:1px solid #C8BCB0;border-radius:14px;box-shadow:0 10px 28px #4a3e3430}",
     ".ffe-brand-menu[hidden]{display:none !important}",
     ".ffe-brand-tabs{display:flex;gap:8px;margin-bottom:12px}",
@@ -22,7 +30,7 @@ function initStyleTag() {
     ".ffe-brand-control-label{flex:1;min-width:110px;font-size:12px;line-height:1.5}",
     ".ffe-brand-advanced{display:block;width:100%;margin-top:12px;padding:10px;background:#E5E5DD;color:#4A3F35;border:1px solid #C8BCB0;border-radius:8px;cursor:pointer;font-weight:600}",
     ".ffe-brand-panel button:focus-visible{outline:2px solid #769181;outline-offset:3px}",
-    "@media(max-width:520px){.ffe-brand-menu{position:fixed;top:58px;right:12px}.ww-rail.ffe-brand-fallback{right:184px}}",
+    "@media(max-width:520px){.ffe-brand-menu,.ffe-brand-intro{position:fixed;top:58px;right:12px}.ffe-brand-intro:before{display:none}.ww-rail.ffe-brand-fallback{right:184px}}",
     ".ww-rail{scrollbar-width:thin;scrollbar-color:#8A6D5D #DDD5CC;opacity:0.6 !important;transition:opacity .18s ease !important}",
     ".ww-rail:hover,.ww-rail:focus-within,.ffe-drawer:hover,.ffe-drawer:focus-within,body:has(.ww-rail:hover,.ww-rail:focus-within,.ffe-drawer:hover,.ffe-drawer:focus-within) .ww-rail,body:has(.ww-rail:hover,.ww-rail:focus-within,.ffe-drawer:hover,.ffe-drawer:focus-within) .ffe-drawer{opacity:1 !important}",
     ".ffe-rail-expandable{display:flex;flex-direction:column;gap:6px;max-height:0;opacity:0;overflow:hidden;margin-bottom:0;transform:translateY(10px);pointer-events:none;transition:max-height .16s ease-out,opacity .14s ease-out,transform .16s ease-out,margin-bottom .16s ease-out}",
