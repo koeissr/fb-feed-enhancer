@@ -183,18 +183,6 @@ function getPrimaryMediaCenterPoint() {
   return { x: getStageHorizontalCenter(kind), y: Math.round(vh * 0.5) };
 }
 
-function showBottomRightEntryHint(onDone = null) {
-  if (!state.buttons.mediaCenterToast || typeof showFfeMiniToast !== "function") {
-    if (typeof onDone === "function") onDone();
-    return;
-  }
-  const isZh = typeof isZhLocale === "function" ? isZhLocale() : true;
-  const msg = isZh
-    ? "💡 圖片/影片內單擊啟動輪播，圖片/影片內雙擊返回上一頁"
-    : "💡 Single-click media to toggle slideshow, double-click media to exit";
-  showFfeMiniToast(msg, "entry-hint", 3000, onDone);
-}
-
 function extractMediaKeyFromHref(href) {
   if (!href) return "";
   const fbid = (href.match(/[?&]fbid=(\d+)/i) || [])[1];

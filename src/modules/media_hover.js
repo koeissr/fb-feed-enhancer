@@ -209,7 +209,7 @@ function ensureZoomTriggerButton() {
   btn.type = "button";
   btn.setAttribute("data-ffe-ui", "1");
   btn.textContent = "🔍";
-  btn.title = "開啟官方媒體檢視 / Open media viewer";
+  btn.title = isZhLocale() ? "開啟官方媒體檢視" : "Open media viewer";
   Object.assign(btn.style, {
     position: "fixed",
     left: "0px",

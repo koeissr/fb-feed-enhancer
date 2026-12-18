@@ -103,7 +103,9 @@
     }
     if (!isPiPAllowedContext()) {
       if (typeof showFfeMiniToast === "function") {
-        showFfeMiniToast("🖼️ 請先進入貼文或 Reels 後再切換子母畫面（支援 P 鍵切換、ESC 回母畫面）", "pip-hint", 3500);
+        showFfeMiniToast(isZhLocale()
+          ? "🖼️ 請先進入貼文或 Reels 後再切換子母畫面（支援 P 鍵切換、ESC 回母畫面）"
+          : "🖼️ Open a post or Reel first to use Picture-in-Picture (P to toggle, Esc to exit)", "pip-hint", 3500);
       }
       return false;
     }

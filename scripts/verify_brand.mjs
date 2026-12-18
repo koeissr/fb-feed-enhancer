@@ -1,0 +1,26 @@
+// 本地品牌與相容產物檢查，不讀取網路。
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const read = name => fs.readFileSync(new URL("../" + name, import.meta.url), "utf8");
+const meta = read("src/meta.js");
+const values = Object.fromEntries([...meta.matchAll(/^\/\/ @(\S+)\s+(.+)$/gm)].map(m => [m[1], m[2].trim()]));
+assert.equal(values.name, "FB Omni Enhancer");
+assert.equal(values["name:en"], "FB Omni Enhancer");
+for (const locale of ["zh", "zh-Hant", "zh-HK", "zh-TW"]) assert.equal(values["name:" + locale], "Facebook 全能增強器");
+assert.equal(values["name:zh-CN"], "Facebook 全能增强器");
+assert.equal(values.version, "3.5.0");
+assert.equal(values.namespace, "https://github.com/koeissr/fb-feed-enhancer");
+assert.match(values.updateURL, /fb-omni-enhancer\/main\/fb-omni-enhancer\.user\.js$/);
+const legacyIdentity = JSON.parse(read("src/legacy_identity.json"));
+const legacyBundle = read("fb-feed-enhancer.user.js");
+const legacyMeta = Object.fromEntries([...legacyBundle.matchAll(/^\/\/ @(\S+)\s+(.+)$/gm)].map(m => [m[1], m[2].trim()]));
+for (const [key, name] of Object.entries(legacyIdentity.names)) assert.equal(legacyMeta[key], name);
+assert.equal(legacyMeta.namespace, legacyIdentity.namespace);
+assert.equal(legacyMeta.version, "3.5.0");
+assert.match(legacyMeta.updateURL, /fb-omni-enhancer\/main\/fb-feed-enhancer\.user\.js$/);
+const body = code => code.slice(code.indexOf("// ==/UserScript==") + "// ==/UserScript==".length);
+assert.equal(body(read("fb-omni-enhancer.user.js")), body(legacyBundle));
+assert.ok(!read("fb-omni-enhancer.user.js").includes("__FFE_BRAND_LOGO_DATA_URL__"));
+assert.ok(read("README.md").includes("FB Omni Enhancer"));
+assert.ok(read("scripts/dev-loader.user.js").includes("FBOmniEnhancer/fb-omni-enhancer.user.js"));
+console.log("PASS — v3.5.0 names, preserved legacy identity, migrated update routes, embedded logo and identical runtime payloads.");

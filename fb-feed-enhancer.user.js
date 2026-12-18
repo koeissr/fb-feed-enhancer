@@ -1,13 +1,13 @@
 // ==UserScript==
-// @name               Facebook All-in-One Cleaner & Enhancer | Ad-Free, Multi-Column, All Comments & Reels
-// @name:en            Facebook All-in-One Cleaner & Enhancer | Ad-Free, Multi-Column, All Comments & Reels
-// @name:zh-CN         Facebook 全能净化与多栏增强器｜去广告・全部评论・防自动刷新・Reels 净化・去登录墙
-// @name:zh            Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
-// @name:zh-Hant       Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
-// @name:zh-HK         Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
-// @name:zh-TW         Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
+// @name                 Facebook All-in-One Cleaner & Enhancer | Ad-Free, Multi-Column, All Comments & Reels
+// @name:en              Facebook All-in-One Cleaner & Enhancer | Ad-Free, Multi-Column, All Comments & Reels
+// @name:zh-CN           Facebook 全能净化与多栏增强器｜去广告・全部评论・防自动刷新・Reels 净化・去登录墙
+// @name:zh              Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
+// @name:zh-Hant         Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
+// @name:zh-HK           Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
+// @name:zh-TW           Facebook 全能淨化與多欄增強器｜去廣告・所有留言・防自動重整・Reels 淨化・去登入牆
 // @namespace          https://github.com/koeissr/fb-feed-enhancer
-// @version            3.2.4
+// @version            3.5.0
 // @description        All-in-one Facebook userscript with 10+ upgrades: multi-column scroll fix, hover-to-open native media viewer with centered toolbar (zoom, rotate, slideshow, one-click photo/video download, Reels auto-open comments), block tab auto-refresh, All/Newest comments, media suite (seek bar/speed/PiP/no-loop), UI cleaner, guest login-wall bypass, link sanitizer & Ad/Meta AI/keyword filter. Local-only (download connects only to fbcdn/facebook). Based on Dxzy's Worker's Wisdom DX (MIT).
 // @description:en     All-in-one Facebook userscript with 10+ upgrades: multi-column scroll fix, hover-to-open native media viewer with centered toolbar (zoom, rotate, slideshow, one-click photo/video download, Reels auto-open comments), block tab auto-refresh, All/Newest comments, media suite (seek bar/speed/PiP/no-loop), UI cleaner, guest login-wall bypass, link sanitizer & Ad/Meta AI/keyword filter. Local-only (download connects only to fbcdn/facebook). Based on Dxzy's Worker's Wisdom DX (MIT).
 // @description:zh-CN  1 个本地脚本整合 10+ 项 FB 核心增强：多栏排版防回滚、贴文/评论图影悬停自动进入官方媒体页并挂载顶部操控列（滚轮缩放/旋转/自动轮播/一键下载图影/Reels 自动展开评论）、防切标签页自动刷新、默认切换全部/最新评论、完整视频强化（可点进度条/倍速/PiP/防重播）、界面净化、去登录墙、外链净化与广告/Meta AI/关键词黑名单。下载仅直连 fbcdn/facebook，零第三方外传。改编自 Worker's Wisdom DX (MIT)。
@@ -29,10 +29,10 @@
 // @connect            facebook.com
 // @run-at             document-start
 // @license            MIT
-// @homepageURL        https://github.com/koeissr/fb-feed-enhancer
-// @supportURL         https://github.com/koeissr/fb-feed-enhancer/issues
-// @downloadURL        https://raw.githubusercontent.com/koeissr/fb-feed-enhancer/main/fb-feed-enhancer.user.js
-// @updateURL          https://raw.githubusercontent.com/koeissr/fb-feed-enhancer/main/fb-feed-enhancer.user.js
+// @homepageURL        https://github.com/koeissr/fb-omni-enhancer
+// @supportURL         https://github.com/koeissr/fb-omni-enhancer/issues
+// @downloadURL        https://raw.githubusercontent.com/koeissr/fb-omni-enhancer/main/fb-feed-enhancer.user.js
+// @updateURL          https://raw.githubusercontent.com/koeissr/fb-omni-enhancer/main/fb-feed-enhancer.user.js
 // ==/UserScript==
 (function () {
   "use strict";
@@ -1773,7 +1773,9 @@ function occupiedByControl(target) {
     }
     if (!isPiPAllowedContext()) {
       if (typeof showFfeMiniToast === "function") {
-        showFfeMiniToast("🖼️ 請先進入貼文或 Reels 後再切換子母畫面（支援 P 鍵切換、ESC 回母畫面）", "pip-hint", 3500);
+        showFfeMiniToast(isZhLocale()
+          ? "🖼️ 請先進入貼文或 Reels 後再切換子母畫面（支援 P 鍵切換、ESC 回母畫面）"
+          : "🖼️ Open a post or Reel first to use Picture-in-Picture (P to toggle, Esc to exit)", "pip-hint", 3500);
       }
       return false;
     }
@@ -2468,18 +2470,6 @@ function getPrimaryMediaCenterPoint() {
   if (!kind) return null;
   const vh = window.innerHeight || 900;
   return { x: getStageHorizontalCenter(kind), y: Math.round(vh * 0.5) };
-}
-
-function showBottomRightEntryHint(onDone = null) {
-  if (!state.buttons.mediaCenterToast || typeof showFfeMiniToast !== "function") {
-    if (typeof onDone === "function") onDone();
-    return;
-  }
-  const isZh = typeof isZhLocale === "function" ? isZhLocale() : true;
-  const msg = isZh
-    ? "💡 圖片/影片內單擊啟動輪播，圖片/影片內雙擊返回上一頁"
-    : "💡 Single-click media to toggle slideshow, double-click media to exit";
-  showFfeMiniToast(msg, "entry-hint", 3000, onDone);
 }
 
 function extractMediaKeyFromHref(href) {
@@ -4258,16 +4248,12 @@ function revealToolbarAtMediaCenter(kind, expectedHref, attempt = 0, lastCx = -1
   }
   syncNativeSideArrowsAndBottomNav(kind, centerLeft);
   startRecenterWatcher(ready?.media);
-  // 僅在多圖／多影音貼文才顯示「單擊啟動輪播、雙擊返回」提示；單一圖片／影片／Reel 不顯示輪播提示
+  if (tutorialUI.root && tutorialUI.href !== window.location.href) closeTutorial();
+  queueTutorial();
+  // 媒體教學由獨立模組依情境顯示，輪播計時不再等待舊入場提示。
   if (mvState.pendingEntryHint) {
     mvState.pendingEntryHint = false;
-    if (!isSingleMediaView(kind)) {
-      showBottomRightEntryHint(() => {
-        if (window.location.href === expectedHref && kind === "photo" && mvState.photoAutoActive) {
-          scheduleNextPhotoStep();
-        }
-      });
-    }
+    if (!isSingleMediaView(kind) && kind === "photo" && mvState.photoAutoActive) scheduleNextPhotoStep();
   } else if (kind === "photo" && mvState.photoAutoActive && !isSingleMediaView(kind)) {
     scheduleNextPhotoStep();
   }
@@ -4367,7 +4353,7 @@ function syncNativeMediaViewerToolbar() {
 function isWheelOverCommentsSidebar(e) {
   const t = e.target;
   if (t && t.closest) {
-    if (t.closest('[role="complementary"], [role="textbox"], [contenteditable="true"], #ffe-mv-toolbar, #ffe-mv-bottom-nav, .ww-rail, .ffe-drawer, #ffe-settings-modal')) {
+    if (t.closest('[role="complementary"], [role="textbox"], [contenteditable="true"], #ffe-mv-toolbar, #ffe-mv-bottom-nav, .ww-rail, .ffe-drawer, #ffe-settings-modal, #ffe-tutorial')) {
       return true;
     }
   }
@@ -4807,7 +4793,7 @@ function ensureZoomTriggerButton() {
   btn.type = "button";
   btn.setAttribute("data-ffe-ui", "1");
   btn.textContent = "🔍";
-  btn.title = "開啟官方媒體檢視 / Open media viewer";
+  btn.title = isZhLocale() ? "開啟官方媒體檢視" : "Open media viewer";
   Object.assign(btn.style, {
     position: "fixed",
     left: "0px",
@@ -6771,16 +6757,18 @@ function initStyleTag() {
   const ui = document.createElement("style");
   ui.id = "fb-worker-wisdom-ui";
   ui.textContent = [
+    ".ffe-tutorial{position:fixed;right:20px;top:76px;z-index:10040;width:390px;max-width:calc(100vw - 24px);max-height:65dvh;overflow:auto;box-sizing:border-box;padding:18px;background:#F4F1EC;color:#3F5148;border:1px solid #8BA294;border-radius:14px;box-shadow:0 10px 30px #4a3e3430;font:13px/1.65 system-ui,sans-serif}",
+    ".ffe-tutorial h2{margin:0 0 12px;font-size:16px}.ffe-tutorial h3{font-size:14px}.ffe-tutorial p{margin:10px 0 14px}",
+    ".ffe-tutorial button{padding:7px 10px;margin:4px 5px 4px 0;border:1px solid #8BA294;border-radius:7px;background:#E7EEE8;color:#3F594A;font:inherit;cursor:pointer}.ffe-tutorial button:disabled{opacity:.45;cursor:default}.ffe-tutorial button[aria-pressed=true]{background:#769181;color:white}",
+    ".ffe-tutorial :focus-visible,.ffe-tutorial:focus-visible{outline:2px solid #769181;outline-offset:2px}",
+    ".ffe-tutorial-target{outline:3px solid #91AA99 !important;outline-offset:3px !important}",
+    "@media(max-width:520px){.ffe-tutorial{right:12px !important;top:68px;max-height:55dvh}}",
     ".ww-rail.ffe-brand-panel{position:relative;display:flex;align-items:center;flex:0 0 auto;margin:0 8px 0 0;padding:0;border:0;background:transparent;opacity:1 !important;z-index:9999;font-family:system-ui,sans-serif}",
     ".ww-rail.ffe-brand-fallback{position:fixed;right:204px;top:8px;margin:0}",
     ".ffe-brand-panel #ffe-settings-btn{display:flex;align-items:center;justify-content:center;gap:7px;width:auto;height:40px;min-width:40px;padding:0 12px 0 0;border:1px solid #8BA294 !important;border-radius:22px;overflow:hidden;cursor:pointer;background:#E7EEE8;color:#3F594A;font-size:13px;font-weight:700;white-space:nowrap}",
     ".ffe-brand-panel #ffe-settings-btn[aria-expanded=true]{box-shadow:0 0 0 2px #76918155}",
     ".ffe-brand-panel #ffe-settings-btn img{flex-shrink:0}",
     ".ffe-brand-chevron{font-size:12px}",
-    ".ffe-brand-intro{position:absolute;top:calc(100% + 12px);right:0;width:290px;max-width:calc(100vw - 24px);box-sizing:border-box;padding:14px;background:#F4F1EC;color:#3F594A;border:1px solid #8BA294;border-radius:12px;box-shadow:0 8px 24px #4a3e3430;font-size:13px;line-height:1.6}",
-    ".ffe-brand-intro:before{content:'';position:absolute;right:22px;top:-7px;width:12px;height:12px;background:#F4F1EC;border-left:1px solid #8BA294;border-top:1px solid #8BA294;transform:rotate(45deg)}",
-    ".ffe-brand-intro p{margin:0 0 12px}",
-    ".ffe-brand-intro button{padding:7px 12px;margin-right:8px;border:1px solid #8BA294;border-radius:7px;background:#E7EEE8;color:#3F594A;cursor:pointer;font-weight:600}",
     "@media(max-width:1100px){.ffe-brand-panel #ffe-settings-btn{width:40px;padding:0;border-radius:50%}.ffe-brand-name,.ffe-brand-chevron{display:none}}",
     ".ffe-brand-menu{position:absolute;top:calc(100% + 10px);right:0;width:360px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 80px);overflow:auto;box-sizing:border-box;padding:14px;background:#F4F1EC;color:#4A3F35;border:1px solid #C8BCB0;border-radius:14px;box-shadow:0 10px 28px #4a3e3430}",
     ".ffe-brand-menu[hidden]{display:none !important}",
@@ -6793,7 +6781,7 @@ function initStyleTag() {
     ".ffe-brand-control-label{flex:1;min-width:110px;font-size:12px;line-height:1.5}",
     ".ffe-brand-advanced{display:block;width:100%;margin-top:12px;padding:10px;background:#E5E5DD;color:#4A3F35;border:1px solid #C8BCB0;border-radius:8px;cursor:pointer;font-weight:600}",
     ".ffe-brand-panel button:focus-visible{outline:2px solid #769181;outline-offset:3px}",
-    "@media(max-width:520px){.ffe-brand-menu,.ffe-brand-intro{position:fixed;top:58px;right:12px}.ffe-brand-intro:before{display:none}.ww-rail.ffe-brand-fallback{right:184px}}",
+    "@media(max-width:520px){.ffe-brand-menu{position:fixed;top:58px;right:12px}.ww-rail.ffe-brand-fallback{right:184px}}",
     ".ww-rail{scrollbar-width:thin;scrollbar-color:#8A6D5D #DDD5CC;opacity:0.6 !important;transition:opacity .18s ease !important}",
     ".ww-rail:hover,.ww-rail:focus-within,.ffe-drawer:hover,.ffe-drawer:focus-within,body:has(.ww-rail:hover,.ww-rail:focus-within,.ffe-drawer:hover,.ffe-drawer:focus-within) .ww-rail,body:has(.ww-rail:hover,.ww-rail:focus-within,.ffe-drawer:hover,.ffe-drawer:focus-within) .ffe-drawer{opacity:1 !important}",
     ".ffe-rail-expandable{display:flex;flex-direction:column;gap:6px;max-height:0;opacity:0;overflow:hidden;margin-bottom:0;transform:translateY(10px);pointer-events:none;transition:max-height .16s ease-out,opacity .14s ease-out,transform .16s ease-out,margin-bottom .16s ease-out}",
@@ -6878,21 +6866,27 @@ function applyMultiColumnCSS() {
 
   /* === MODULE: src/ui/settings_modal.js === */
   function isZhLocale() {
-    const docLang = (document.documentElement?.lang || "").toLowerCase();
+    const docLang = (document.documentElement?.lang || "").trim().toLowerCase();
     if (docLang) return docLang.startsWith("zh");
     const navLang = (navigator.language || "").toLowerCase();
     return navLang.startsWith("zh");
+  }
+  // 舊控制項保存中英對照，顯示時只選目前頁面語言。
+  function getControlText(text) {
+    const divider = text.lastIndexOf(" / ");
+    if (divider < 0) return text;
+    return isZhLocale() ? text.slice(0, divider) : text.slice(divider + 3);
   }
 
   function getSettingsI18n() {
     if (isZhLocale()) {
       return {
-        ariaLabel: "Facebook 全能淨化與多欄增強器 進階設定",
-        title: "⚙️ Facebook 全能淨化與多欄增強器 — 進階設定",
-        subtitle: "v3.2.4 控制中心｜所有設定即時生效並自動儲存",
+        ariaLabel: "Facebook 全能增強器 進階設定",
+        title: "⚙️ Facebook 全能增強器 — 進階設定",
+        subtitle: "v3.5.0 控制中心｜所有設定即時生效並自動儲存",
         closeTitle: "關閉設定視窗",
         lightboxModeLabel: "全域滑鼠懸停觸發方式與延遲（媒體頁／點讚／留言窗／分享）",
-        lightboxModeDesc: "統一控管圖片影片開啟官方媒體頁、游標自動點讚、懸浮留言開關對話窗與懸浮分享複製連結之懸停觸發延遲（預設 800ms，與媒體抽屜同步）",
+        lightboxModeDesc: "統一控管圖片影片開啟官方媒體頁、游標自動點讚、懸浮留言開關對話窗與懸浮分享複製連結之懸停觸發延遲（預設 800ms）",
         hoverDelayLabel: "全域滑鼠懸停觸發延遲（400～1200ms）",
         hoverDelayDesc: "游標靜止滿此毫秒數才觸發（左下角工具列與抽屜不受此限，維持即時展開）",
         optHover: "游標靜止自動開啟（預設 800ms，抽屜可調）",
@@ -6946,14 +6940,14 @@ function applyMultiColumnCSS() {
       };
     }
     return {
-      ariaLabel: "FB Feed Enhancer Advanced Settings",
-      title: "⚙️ Facebook All-in-One Cleaner & Enhancer — Settings",
-      subtitle: "v3.2.4 Control Center | Changes apply immediately and auto-save",
+      ariaLabel: "FB Omni Enhancer Advanced Settings",
+      title: "⚙️ FB Omni Enhancer — Settings",
+      subtitle: "v3.5.0 Control Center | Changes apply immediately and auto-save",
       closeTitle: "Close settings",
       lightboxModeLabel: "Global Hover Trigger Mode & Delay (Media / Like / Dialog / Share)",
-      lightboxModeDesc: "Unified hover delay (default 800ms, synced with Media drawer) for media viewer, hover auto-like, comment dialog, and share link copy",
+      lightboxModeDesc: "Unified hover delay (default 800ms) for media viewer, hover auto-like, comment dialog, and share link copy",
       hoverDelayLabel: "Global hover trigger delay (400–1200ms)",
-      hoverDelayDesc: "Pointer must rest for this duration before triggering (bottom-left dock & drawers remain instant)",
+      hoverDelayDesc: "Pointer must rest for this duration before triggering (enhancer menu opens instantly on click)",
       optHover: "Still-hover auto-open (Default 800ms)",
       optShift: "Hold Shift + Hover",
       optButton: "Click top-right 🔍 button only",
@@ -7413,6 +7407,243 @@ function applyMultiColumnCSS() {
     return nextOpen;
   }
 
+  /* === MODULE: src/ui/tutorial.js === */
+// 分層教學內容與狀態獨立於呈現，供本地單元測試使用。
+const TUTORIAL_VERSION = 1;
+const tutorialUI = { root: null, timer: 0, watch: 0, target: null, restore: null, href: "", locale: "", keyHandler: null };
+function tutorialText(zh, en) { return isZhLocale() ? zh : en; }
+function getTutorialContext() {
+  const kind = getNativeMediaRouteKind();
+  return {
+    kind: kind || "feed",
+    single: kind ? isSingleMediaView(kind) : false,
+    nav: !!(kind && (findNativeNavButton("next") || findNativeNavButton("prev"))),
+    delay: clampHoverTriggerDelay(state.settings.imageLightboxDelay),
+    hover: !!state.buttons.imageLightbox,
+    mode: state.settings.imageLightboxMode,
+    comments: !!state.buttons.hoverCommentDialog,
+    share: !!state.buttons.hoverShareCopy,
+    sec: Number(state.settings.lightboxPhotoAutoSec) === 5 ? 5 : 2,
+  };
+}
+function tutorialContextKey(ctx) {
+  return ctx.kind === "feed" || ctx.kind === "reel" ? ctx.kind : ctx.kind + (ctx.single ? "-single" : "-album");
+}
+function tutorialStorageKey(ctx) { return "ffeTutorialV" + TUTORIAL_VERSION + ":" + tutorialContextKey(ctx); }
+function tutorialWasSeen(ctx) { return !!GM_getValue(tutorialStorageKey(ctx), false); }
+function saveTutorialProgress(ctx, result) {
+  if (result === "completed" || result === "skipped") GM_setValue(tutorialStorageKey(ctx), result);
+}
+function getTutorialSteps(ctx, zh = isZhLocale()) {
+  const t = (a, b) => zh ? a : b;
+  const step = (title, body, target) => ({ title, body, target });
+  const enabled = value => value ? t("已啟用", "Enabled") : t("未啟用", "Disabled");
+  if (ctx.kind === "feed") return [
+    step(t("先從增強器開始", "Start with Enhancer"),
+      t("點擊右上角增強器，在「版面排版」調整欄數與卡片高度。隨時可從這裡開啟操作指南。",
+        "Click Enhancer at the top right. Use Layout & Columns to adjust columns and card height. The operation guide is always available here."), "brand"),
+    step(t("懸停開啟圖片與影片", "Open photos and videos"),
+      t("媒體檢視器：" + enabled(ctx.hover) + "。觸發方式：" + (ctx.mode === "shift" ? "Shift＋懸停" : ctx.mode === "button" ? "點擊放大鏡" : "靜止懸停") + "。目前延遲 " + ctx.delay + "ms，可到進階設定調整。",
+        "Media viewer: " + enabled(ctx.hover) + ". Trigger: " + (ctx.mode === "shift" ? "Shift + hover" : ctx.mode === "button" ? "click the magnifier" : "still hover") + ". Current delay: " + ctx.delay + "ms. Change it in Advanced settings."), "brand"),
+    step(t("留言與分享的懸停功能", "Hover actions for comments and sharing"),
+      t("留言對話窗：" + enabled(ctx.comments) + "；分享複製連結：" + enabled(ctx.share) + "（預設關閉）。啟用後依 " + ctx.delay + "ms 懸停觸發，可在進階設定切換。教學不會代你複製或點讚。",
+        "Comment dialog: " + enabled(ctx.comments) + "; copy share link: " + enabled(ctx.share) + " (off by default). Enabled actions use the " + ctx.delay + "ms hover delay. Change them in Advanced settings. This tutorial never copies links or likes posts for you."), "brand"),
+  ];
+  const steps = [step(t("先學會返回", "Know how to exit"),
+    ctx.single
+      ? t("單張照片、單一影片或 Reel：在媒體主體單擊即可返回上一頁。避開影片底部原生播放控制列。也可使用頂部關閉按鈕。",
+          "Single photo, single video or Reel: click the media itself to return to the previous page. Avoid the video's native controls at the bottom. You can also use Close in the top toolbar.")
+      : t("多圖／多影音貼文：在媒體主體雙擊返回上一頁，或使用頂部關閉按鈕。單擊會啟動或暫停輪播。",
+          "Multi-item post: double-click the media itself to return to the previous page, or use Close in the top toolbar. A single click starts or pauses the slideshow."), "media")];
+  if (ctx.kind === "photo") steps.push(step(t("圖片內縮放，空白區切頁", "Zoom inside, navigate outside"),
+    t("游標在圖片內時，滾輪縮放，放大後可拖曳平移。" + (ctx.nav ? "移到圖片外空白區，向下滾切下一張、向上滾切上一張。" : "目前沒有可用的上／下一張導覽。") + "留言欄仍保留正常捲動。",
+      "Use the wheel inside the photo to zoom, then drag to pan." + (ctx.nav ? " In the empty area outside the photo, scroll down for next and up for previous." : " No previous/next navigation is currently available.") + " The comments sidebar keeps normal scrolling."), "media"));
+  else if (ctx.kind === "video" && ctx.nav) steps.push(step(t("影片外空白區切頁", "Navigate outside the video"),
+    t("游標移到影片外空白區，向下滾切下一項、向上滾切上一項。影片內不提供圖片縮放；留言欄與播放控制列保留原操作。",
+      "In the empty area outside the video, scroll down for next and up for previous. Video does not use photo zoom. Comments and native playback controls retain their own behavior."), "media"));
+  steps.push(step(t("認識頂部工具列", "Explore the top toolbar"),
+    ctx.kind === "photo"
+      ? t("可旋轉、還原及下載照片。" + (!ctx.single ? "單擊圖片切換輪播；目前每張停留 " + ctx.sec + " 秒，可切換 2 秒／5 秒，末張停滿後退出。" : ""),
+          "Rotate, reset and download photos." + (!ctx.single ? " Click the photo to toggle the slideshow. Current interval: " + ctx.sec + "s. Choose 2s or 5s; the last photo stays for the full interval before exiting." : ""))
+      : t("可播放／暫停、調整全域音量與倍速、切換子母畫面及下載。全域播完暫停與檢視器循環為不同開關，快捷鍵需先啟用。",
+          "Play or pause, adjust global volume and speed, use Picture-in-Picture and download. Global pause-at-end and viewer looping are separate switches. Enable video hotkeys before using them."), "toolbar"));
+  return steps;
+}
+function createTutorialSession(steps, finish) {
+  let index = 0, closed = false;
+  return {
+    get index() { return index; },
+    get current() { return steps[index]; },
+    get closed() { return closed; },
+    next() {
+      if (closed) return;
+      if (index < steps.length - 1) index++;
+      else { closed = true; finish("completed"); }
+    },
+    back() { if (!closed) index = Math.max(0, index - 1); },
+    skip() { if (!closed) { closed = true; finish("skipped"); } },
+  };
+}
+function closeTutorial() {
+  clearTimeout(tutorialUI.timer);
+  clearInterval(tutorialUI.watch);
+  tutorialUI.timer = tutorialUI.watch = 0;
+  if (tutorialUI.keyHandler) document.removeEventListener("keydown", tutorialUI.keyHandler, true);
+  tutorialUI.keyHandler = null;
+  tutorialUI.target?.classList.remove("ffe-tutorial-target");
+  tutorialUI.target = null;
+  const focused = tutorialUI.root?.contains(document.activeElement);
+  tutorialUI.root?.remove();
+  tutorialUI.root = null;
+  if (focused && tutorialUI.restore?.isConnected) tutorialUI.restore.focus();
+}
+function tutorialTarget(name, ctx) {
+  if (name === "brand") return resources.settingsBtn;
+  if (name === "toolbar") return mvState.toolbar;
+  return ctx.kind === "photo" ? findPrimaryNativePhoto() : findPrimaryNativeVideo();
+}
+function canShowTutorial(ctx) {
+  if (!state.isActivePage || document.hidden || document.getElementById("ffe-tutorial")) return false;
+  if (ctx.kind !== getTutorialContext().kind) return false;
+  const target = tutorialTarget(ctx.kind === "feed" ? "brand" : "media", ctx);
+  if (!target?.isConnected || !target.getBoundingClientRect().width) return false;
+  if (ctx.kind === "feed" && resources.panel?.classList.contains("ffe-brand-fallback")) return false;
+  return ![...document.querySelectorAll('[role="dialog"],[aria-modal="true"],.ffe-modal-backdrop')]
+    .some(el => !el.contains(target) && el.getBoundingClientRect().width > 0);
+}
+function createTutorialCard(manual) {
+  closeTutorial();
+  const root = document.createElement("section");
+  root.id = "ffe-tutorial";
+  root.className = "ffe-tutorial";
+  root.setAttribute("role", "dialog");
+  root.setAttribute("aria-label", tutorialText("Facebook 全能增強器操作指南", "FB Omni Enhancer operation guide"));
+  tutorialUI.root = root;
+  tutorialUI.restore = document.activeElement;
+  tutorialUI.href = location.href;
+  tutorialUI.locale = isZhLocale();
+  document.body.append(root);
+  tutorialUI.watch = setInterval(() => {
+    if (!state.isActivePage || location.href !== tutorialUI.href || isZhLocale() !== tutorialUI.locale) {
+      closeTutorial();
+      if (state.isActivePage) queueTutorial();
+    }
+  }, 500);
+  tutorialUI.keyHandler = e => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      root.ffeOnEscape?.();
+    }
+  };
+  document.addEventListener("keydown", tutorialUI.keyHandler, true);
+  if (manual) root.tabIndex = -1;
+  return root;
+}
+function tutorialButton(text, action) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.textContent = text;
+  registerEventListener(btn, "click", action);
+  return btn;
+}
+function showTutorial(ctx = getTutorialContext(), manual = false) {
+  if (manual) closeAllDrawers();
+  const steps = getTutorialSteps(ctx);
+  const root = createTutorialCard(manual);
+  if (ctx.kind !== "feed") {
+    root.style.right = Math.max(12, window.innerWidth - getStageHorizontalCenter(ctx.kind) - 195) + "px";
+  }
+  const session = createTutorialSession(steps, result => {
+    saveTutorialProgress(ctx, result);
+    closeTutorial();
+  });
+  root.ffeOnEscape = () => session.skip();
+  const render = () => {
+    tutorialUI.target?.classList.remove("ffe-tutorial-target");
+    const current = session.current;
+    const heading = document.createElement("h2");
+    heading.textContent = current.title + " (" + (session.index + 1) + "/" + steps.length + ")";
+    const body = document.createElement("p");
+    body.textContent = current.body;
+    const actions = document.createElement("div");
+    const back = tutorialButton(tutorialText("上一步", "Back"), () => { session.back(); render(); });
+    back.disabled = session.index === 0;
+    actions.append(back,
+      tutorialButton(tutorialText("略過教學", "Skip tutorial"), () => session.skip()),
+      tutorialButton(session.index === steps.length - 1 ? tutorialText("完成", "Done") : tutorialText("下一步", "Next"),
+        () => { session.next(); if (!session.closed) render(); }));
+    root.replaceChildren(heading, body, actions);
+    const target = tutorialTarget(current.target, ctx);
+    if (target?.isConnected) { target.classList.add("ffe-tutorial-target"); tutorialUI.target = target; }
+  };
+  render();
+  registerEventListener(root, "keydown", e => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); session.skip(); }
+  });
+  if (manual) root.focus();
+}
+function queueTutorial() {
+  const ctx = getTutorialContext();
+  if (tutorialUI.timer || tutorialUI.root || tutorialWasSeen(ctx)) return;
+  tutorialUI.timer = setTimeout(() => {
+    tutorialUI.timer = 0;
+    if (tutorialContextKey(ctx) !== tutorialContextKey(getTutorialContext()) || !state.isActivePage) return;
+    if (canShowTutorial(ctx)) showTutorial(getTutorialContext());
+    else queueTutorial();
+  }, 1500);
+}
+function openOperationGuide() {
+  closeAllDrawers();
+  const root = createTutorialCard(true);
+  root.ffeOnEscape = closeTutorial;
+  let tab = getTutorialContext().kind;
+  const render = () => {
+    const heading = document.createElement("h2");
+    heading.textContent = tutorialText("操作指南", "Operation guide");
+    const tabs = document.createElement("div");
+    tabs.setAttribute("role", "group");
+    tabs.setAttribute("aria-label", tutorialText("指南分類", "Guide categories"));
+    for (const [key, zh, en] of [["feed", "動態牆", "Feed"], ["photo", "照片", "Photos"], ["video", "影片", "Video"], ["reel", "Reels", "Reels"], ["keys", "快捷鍵", "Hotkeys"]]) {
+      const btn = tutorialButton(tutorialText(zh, en), () => { tab = key; render(); });
+      btn.setAttribute("aria-pressed", String(tab === key));
+      tabs.append(btn);
+    }
+    const content = document.createElement("div");
+    if (tab === "keys") {
+      const p = document.createElement("p");
+      p.textContent = tutorialText("影片快捷鍵啟用後：←／→ 快退／快進 5 秒、[／] 調倍速、P 子母畫面、F 全螢幕。照片頁可按 R 旋轉、0 還原。輸入文字時不觸發這些快捷鍵。",
+        "With video hotkeys enabled: arrows seek 5s, brackets change speed, P toggles PiP and F fullscreen. On photos, R rotates and 0 resets. These shortcuts do not run while typing.");
+      content.append(p);
+    } else {
+      for (const single of tab === "photo" || tab === "video" ? [true, false] : [true]) {
+        const ctx = { ...getTutorialContext(), kind: tab, single, nav: !single };
+        if (tab === "photo" || tab === "video") {
+          const h = document.createElement("h3");
+          h.textContent = single ? tutorialText("單件媒體", "Single item") : tutorialText("多件貼文（有切頁按鈕時）", "Multi-item post (when navigation is available)");
+          content.append(h);
+        }
+        for (const step of getTutorialSteps(ctx)) {
+          const p = document.createElement("p");
+          const strong = document.createElement("strong");
+          strong.textContent = step.title + " — ";
+          p.append(strong, document.createTextNode(step.body));
+          content.append(p);
+        }
+      }
+    }
+    const footer = document.createElement("div");
+    footer.append(tutorialButton(tutorialText("重播目前頁面教學", "Replay tutorial for this page"), () => showTutorial(getTutorialContext(), true)),
+      tutorialButton(tutorialText("關閉", "Close"), closeTutorial));
+    root.replaceChildren(heading, tabs, content, footer);
+  };
+  render();
+  registerEventListener(root, "keydown", e => {
+    if (e.key === "Escape") { e.stopPropagation(); closeTutorial(); }
+  });
+  root.focus();
+}
+
   /* === MODULE: src/ui/control_panel.js === */
   function updateButtonStyle(btn, isActive) {
     btn.style.backgroundColor = isActive ? "#769181" : "#EFEAE4";
@@ -7439,50 +7670,9 @@ function applyMultiColumnCSS() {
       if (!panel.isConnected) document.body.append(panel);
       panel.classList.add("ffe-brand-fallback");
     }
-    queueBrandIntro();
+    queueTutorial();
   }
   let brandMountObserver = null;
-  let brandIntroTimer = 0;
-  const BRAND_INTRO_KEY = "brandMenuIntroV1Seen";
-  function dismissBrandIntro() {
-    GM_setValue(BRAND_INTRO_KEY, true);
-    clearTimeout(brandIntroTimer);
-    brandIntroTimer = 0;
-    resources.panel?.querySelector(".ffe-brand-intro")?.remove();
-  }
-  function queueBrandIntro() {
-    if (brandIntroTimer || GM_getValue(BRAND_INTRO_KEY, false)) return;
-    brandIntroTimer = setTimeout(() => {
-      brandIntroTimer = 0;
-      const panel = resources.panel;
-      if (!panel || !state.isActivePage || GM_getValue(BRAND_INTRO_KEY, false)) return;
-      if (panel.querySelector(".ffe-brand-intro")) return;
-      const blocked = [...document.querySelectorAll('[role="dialog"],[aria-modal="true"],.ffe-modal-backdrop')]
-        .some(el => !panel.contains(el) && el.getBoundingClientRect().width > 0);
-      if (!panel.isConnected || panel.classList.contains("ffe-brand-fallback") ||
-          !panel.getBoundingClientRect().width || document.hidden || blocked || getNativeMediaRouteKind()) {
-        queueBrandIntro();
-        return;
-      }
-      const zh = isZhLocale();
-      const hint = document.createElement("div");
-      hint.className = "ffe-brand-intro";
-      hint.setAttribute("role", "region");
-      hint.setAttribute("aria-label", zh ? "增強器使用提示" : "Enhancer introduction");
-      const message = document.createElement("p");
-      message.textContent = zh ? "增強器已啟用，從這裡調整排版與功能。" : "Enhancer is enabled. Adjust your layout and features here.";
-      const open = document.createElement("button");
-      open.type = "button";
-      open.textContent = zh ? "開啟選單" : "Open menu";
-      registerEventListener(open, "click", () => toggleDrawer("layout"));
-      const dismiss = document.createElement("button");
-      dismiss.type = "button";
-      dismiss.textContent = zh ? "知道了" : "Got it";
-      registerEventListener(dismiss, "click", dismissBrandIntro);
-      hint.append(message, open, dismiss);
-      panel.append(hint);
-    }, 1500);
-  }
   function createValueLabel(id) {
     const el = document.createElement("div");
     if (id) el.id = id;
@@ -7531,7 +7721,7 @@ function applyMultiColumnCSS() {
   }
   function updatePadLabel() {
     if (resources.padBtn?.isConnected) {
-      resources.padBtn.title = `游標觸發範圍 ${state.settings.hoverPad}px（僅貼文）/ Post-only hover pad`;
+      resources.padBtn.title = getControlText(`游標觸發範圍 ${state.settings.hoverPad}px（僅貼文） / Post-only hover pad (${state.settings.hoverPad}px)`);
     }
     if (resources.padLabel?.isConnected) {
       resources.padLabel.textContent = state.buttons.hoverPad ? `${state.settings.hoverPad}px` : "off";
@@ -7540,14 +7730,18 @@ function applyMultiColumnCSS() {
   }
   function updateModeLabels() {
     if (resources.likeBtn?.isConnected) {
-      resources.likeBtn.title = state.buttons.autoLikePost
-        ? "游標自動點讚（僅留言）/ Hover like (comments only)"
-        : "游標自動點讚 / Hover auto-like";
+      resources.likeBtn.title = getControlText(state.buttons.autoLikePost
+        ? "游標自動點讚（僅留言） / Hover like (comments only)"
+        : "游標自動點讚 / Hover auto-like");
     }
     if (resources.expandBtn?.isConnected) {
-      resources.expandBtn.title = state.buttons.postExpand
-        ? "自動展開留言／回覆／更多留言（游標展開已停用）/ Comments, replies and more-comments auto-expand"
-        : "自動展開留言／回覆／更多留言 / Comments, replies and more-comments auto-expand";
+      resources.expandBtn.title = getControlText(state.buttons.postExpand
+        ? "自動展開留言／回覆／更多留言（游標展開已停用） / Comments, replies and more-comments auto-expand"
+        : "自動展開留言／回覆／更多留言 / Comments, replies and more-comments auto-expand");
+    }
+    for (const cell of resources.panel?.querySelectorAll(".ffe-drawer-cell") || []) {
+      const label = cell.querySelector(".ffe-brand-control-label");
+      if (label) label.textContent = cell.querySelector("[data-ffe-btn]")?.title || "";
     }
     updateNumericLabels();
     updateCategoryDots();
@@ -7583,7 +7777,6 @@ function applyMultiColumnCSS() {
     const drawer = resources.drawerContainers?.[cat];
     const trig = resources.drawerTriggers?.[cat];
     if (!drawer || !trig) return false;
-    dismissBrandIntro();
     for (const [key, page] of Object.entries(resources.drawerContainers)) {
       page.style.display = key === cat ? "grid" : "none";
       resources.drawerTriggers[key]?.setAttribute("aria-selected", String(key === cat));
@@ -7630,7 +7823,7 @@ function applyMultiColumnCSS() {
     for (let i = 0; i < elements.length; i++) cell.appendChild(elements[i]);
     const label = document.createElement("span");
     label.className = "ffe-brand-control-label";
-    label.textContent = elements[0]?.title.split(" / ")[0] || "";
+    label.textContent = elements[0]?.title || "";
     cell.append(label);
     return cell;
   }
@@ -7689,7 +7882,7 @@ function applyMultiColumnCSS() {
         flex: "0 0 auto",
       });
       btn.textContent = icon;
-      btn.title = title;
+      btn.title = getControlText(title);
       btn.setAttribute("data-ffe-btn", key);
       const handler = () => {
         state.buttons[key] = !state.buttons[key];
@@ -7713,7 +7906,7 @@ function applyMultiColumnCSS() {
     const colLabel = createValueLabel("ffe-label-columns");
     resources.colLabel = colLabel;
 
-    const heightBtn = createIconButton("↕️", "height", applyMultiColumnCSS, `高度控制（${CONFIG.HEIGHT_MIN}～${CONFIG.HEIGHT_MAX}vh，每次${CONFIG.HEIGHT_STEP}）/ Height control`);
+    const heightBtn = createIconButton("↕️", "height", applyMultiColumnCSS, `高度控制（${CONFIG.HEIGHT_MIN}～${CONFIG.HEIGHT_MAX}vh，每次${CONFIG.HEIGHT_STEP}） / Height control (${CONFIG.HEIGHT_MIN}–${CONFIG.HEIGHT_MAX}vh, step ${CONFIG.HEIGHT_STEP})`);
     const heightControlGroup = createControlGroup([
       createSmallButton("−", () => adjustMaxHeight(-CONFIG.HEIGHT_STEP)),
       createSmallButton("+", () => adjustMaxHeight(CONFIG.HEIGHT_STEP)),
@@ -7723,22 +7916,22 @@ function applyMultiColumnCSS() {
 
     // === 2. 自動互動與淨化抽屜元件 ===
     const preventRefreshBtn = createIconButton("🔒", "preventRefresh", null, "防止切換分頁自動重新整理 / Prevent auto-refresh on tab switch");
-    const allCommentsBtn = createIconButton("📋", "allComments", () => { if (state.buttons.allComments) pump(true); }, "預設切換所有／最新留言（燈箱內按 Insert / Ctrl+Insert）/ Auto comment sort");
+    const allCommentsBtn = createIconButton("📋", "allComments", () => { if (state.buttons.allComments) pump(true); }, "預設切換所有／最新留言（燈箱內按 Insert／Ctrl+Insert） / Default All or Newest comments (Insert or Ctrl+Insert)");
     const postExpandBtn = createIconButton("📖", "postExpand", () => { if (state.buttons.postExpand) { seedInteractives(); pump(true); } }, "貼文自動展開查看更多 / Auto-expand post See More");
-    const expandBtn = createIconButton("💬", "otherExpand", () => { if (state.buttons.otherExpand) { seedInteractives(); pump(true); } }, "安全版自動展開留言（僅燈箱與單一貼文頁）/ Safe comment auto-expand");
+    const expandBtn = createIconButton("💬", "otherExpand", () => { if (state.buttons.otherExpand) { seedInteractives(); pump(true); } }, "安全版自動展開留言（僅燈箱與單一貼文頁） / Auto-expand comments in post dialogs and single-post pages");
     resources.expandBtn = expandBtn;
     const adHideBtn = createIconButton("🚫", "adHide", () => {
       seedInteractives();
       applyExtraContentFilters();
       syncCycleTimer(false);
       pump(true);
-    }, "隱藏贊助文（0ms 直接過濾）/ Hide Sponsored posts (instant CSS)", "ffe-btn-ad-hide");
+    }, "隱藏贊助文（0ms 直接過濾） / Hide Sponsored posts (instant CSS)", "ffe-btn-ad-hide");
     const hideSuggestedBtn = createIconButton("🧭", "hideSuggested", () => {
       seedInteractives();
       applyExtraContentFilters();
       syncCycleTimer(false);
       pump(true);
-    }, "隱藏推薦貼文（為你推薦／追蹤／加入）/ Hide Suggested posts (Follow/Join)", "ffe-btn-hide-suggested");
+    }, "隱藏推薦貼文（為你推薦／追蹤／加入） / Hide Suggested posts (Follow/Join)", "ffe-btn-hide-suggested");
     const likeBtn = createIconButton("❤️", "like", () => { if (!state.buttons.like) state.pendingLike = null; }, "游標自動點讚 / Hover auto-like");
     resources.likeBtn = likeBtn;
     const autoLikePostBtn = createIconButton("👍", "autoLikePost", () => {
@@ -7746,8 +7939,8 @@ function applyMultiColumnCSS() {
       seedInteractives();
       syncCycleTimer(true);
       pump(true);
-    }, "貼文自動點讚（每4秒，排除留言與廣告）/ Auto-like posts every 4s");
-    const hoverBtn = createIconButton("🎯", "hoverPad", updatePadLabel, "游標觸發範圍（僅貼文）/ Post-only hover pad");
+    }, "貼文自動點讚（每4秒，排除留言與廣告） / Auto-like posts every 4s (excluding comments and ads)");
+    const hoverBtn = createIconButton("🎯", "hoverPad", updatePadLabel, "游標觸發範圍（僅貼文） / Post-only hover pad");
     resources.padBtn = hoverBtn;
     const hoverControlGroup = createControlGroup([
       createSmallButton("−", () => adjustHoverPad(-CONFIG.HOVER_PAD_STEP)),
@@ -7795,8 +7988,8 @@ function applyMultiColumnCSS() {
       btn.type = "button";
       btn.id = `ffe-cat-${cat}`;
       btn.className = "ffe-cat-btn";
-      btn.title = titleText;
-      btn.textContent = titleText.split(" / ")[0];
+      btn.title = getControlText(titleText);
+      btn.textContent = getControlText(titleText);
       btn.setAttribute("role", "tab");
       btn.setAttribute("aria-controls", "ffe-drawer-" + cat);
       const dot = document.createElement("span");
@@ -7846,11 +8039,20 @@ function applyMultiColumnCSS() {
       closeAllDrawers();
       toggleSettingsModal();
     });
-    menu.append(advanced);
+    const guide = document.createElement("button");
+    guide.type = "button";
+    guide.className = "ffe-brand-advanced";
+    guide.textContent = isZh ? "❔ 操作指南／重新播放教學" : "❔ Operation guide / Replay tutorial";
+    registerEventListener(guide, "click", openOperationGuide);
+    const quick = document.createElement("button");
+    quick.type = "button";
+    quick.className = "ffe-brand-advanced";
+    quick.textContent = isZh ? "快速上手" : "Quick start";
+    registerEventListener(quick, "click", () => showTutorial(getTutorialContext(), true));
+    menu.append(quick, guide, advanced);
     panel.append(settingsBtn, menu);
     registerEventListener(panel, "keydown", e => {
       if (e.key === "Escape") {
-        if (panel.querySelector(".ffe-brand-intro")) dismissBrandIntro();
         e.stopPropagation();
         closeAllDrawers();
         settingsBtn.focus();

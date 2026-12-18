@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
-const BUNDLE_PATH = path.join(ROOT, "fb-feed-enhancer.user.js");
+const BUNDLE_PATH = path.join(ROOT, "fb-omni-enhancer.user.js");
 const CHROME_PATH = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 
 class SimpleCDP {

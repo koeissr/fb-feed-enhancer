@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * FB Feed Enhancer v2.2.2 真實 Chrome Headless CDP 無 Mock 實體驗收腳本
+ * FB Omni Enhancer v2.2.2 真實 Chrome Headless CDP 無 Mock 實體驗收腳本
  * 零外部依賴（純 Node.js v24 + 真實 Chrome 瀏覽器引擎）
  */
 import assert from "node:assert/strict";
@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
-const BUNDLE_PATH = path.join(ROOT, "fb-feed-enhancer.user.js");
+const BUNDLE_PATH = path.join(ROOT, "fb-omni-enhancer.user.js");
 const CHROME_PATH = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 
 const TEST_HTML = `<!DOCTYPE html>
@@ -115,7 +115,7 @@ async function sleep(ms) {
 function runStaticAudits(bundleCode) {
   console.log("\n=== [1] 靜態 AST、安全權限與舊寫法零殘留審計 ===");
   // 1. AST / 語法編譯驗證
-  new vm.Script(bundleCode, { filename: "fb-feed-enhancer.user.js" });
+  new vm.Script(bundleCode, { filename: "fb-omni-enhancer.user.js" });
   console.log("  [PASS] vm.Script AST 語法編譯通過");
 
   // 2. 零外部網路權限驗證（僅允許嚴格同源 facebook.com 原圖升級，嚴禁外部跨域請求）
@@ -278,7 +278,7 @@ async function main() {
       void 0;
     `);
 
-    // 注入並執行最終建置產物 fb-feed-enhancer.user.js
+    // 注入並執行最終建置產物 fb-omni-enhancer.user.js
     await cdp.eval(`${bundleCode}\nvoid 0;`);
     await sleep(300);
 

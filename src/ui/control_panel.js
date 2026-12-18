@@ -23,50 +23,9 @@
       if (!panel.isConnected) document.body.append(panel);
       panel.classList.add("ffe-brand-fallback");
     }
-    queueBrandIntro();
+    queueTutorial();
   }
   let brandMountObserver = null;
-  let brandIntroTimer = 0;
-  const BRAND_INTRO_KEY = "brandMenuIntroV1Seen";
-  function dismissBrandIntro() {
-    GM_setValue(BRAND_INTRO_KEY, true);
-    clearTimeout(brandIntroTimer);
-    brandIntroTimer = 0;
-    resources.panel?.querySelector(".ffe-brand-intro")?.remove();
-  }
-  function queueBrandIntro() {
-    if (brandIntroTimer || GM_getValue(BRAND_INTRO_KEY, false)) return;
-    brandIntroTimer = setTimeout(() => {
-      brandIntroTimer = 0;
-      const panel = resources.panel;
-      if (!panel || !state.isActivePage || GM_getValue(BRAND_INTRO_KEY, false)) return;
-      if (panel.querySelector(".ffe-brand-intro")) return;
-      const blocked = [...document.querySelectorAll('[role="dialog"],[aria-modal="true"],.ffe-modal-backdrop')]
-        .some(el => !panel.contains(el) && el.getBoundingClientRect().width > 0);
-      if (!panel.isConnected || panel.classList.contains("ffe-brand-fallback") ||
-          !panel.getBoundingClientRect().width || document.hidden || blocked || getNativeMediaRouteKind()) {
-        queueBrandIntro();
-        return;
-      }
-      const zh = isZhLocale();
-      const hint = document.createElement("div");
-      hint.className = "ffe-brand-intro";
-      hint.setAttribute("role", "region");
-      hint.setAttribute("aria-label", zh ? "增強器使用提示" : "Enhancer introduction");
-      const message = document.createElement("p");
-      message.textContent = zh ? "增強器已啟用，從這裡調整排版與功能。" : "Enhancer is enabled. Adjust your layout and features here.";
-      const open = document.createElement("button");
-      open.type = "button";
-      open.textContent = zh ? "開啟選單" : "Open menu";
-      registerEventListener(open, "click", () => toggleDrawer("layout"));
-      const dismiss = document.createElement("button");
-      dismiss.type = "button";
-      dismiss.textContent = zh ? "知道了" : "Got it";
-      registerEventListener(dismiss, "click", dismissBrandIntro);
-      hint.append(message, open, dismiss);
-      panel.append(hint);
-    }, 1500);
-  }
   function createValueLabel(id) {
     const el = document.createElement("div");
     if (id) el.id = id;
@@ -115,7 +74,7 @@
   }
   function updatePadLabel() {
     if (resources.padBtn?.isConnected) {
-      resources.padBtn.title = `游標觸發範圍 ${state.settings.hoverPad}px（僅貼文）/ Post-only hover pad`;
+      resources.padBtn.title = getControlText(`游標觸發範圍 ${state.settings.hoverPad}px（僅貼文） / Post-only hover pad (${state.settings.hoverPad}px)`);
     }
     if (resources.padLabel?.isConnected) {
       resources.padLabel.textContent = state.buttons.hoverPad ? `${state.settings.hoverPad}px` : "off";
@@ -124,14 +83,18 @@
   }
   function updateModeLabels() {
     if (resources.likeBtn?.isConnected) {
-      resources.likeBtn.title = state.buttons.autoLikePost
-        ? "游標自動點讚（僅留言）/ Hover like (comments only)"
-        : "游標自動點讚 / Hover auto-like";
+      resources.likeBtn.title = getControlText(state.buttons.autoLikePost
+        ? "游標自動點讚（僅留言） / Hover like (comments only)"
+        : "游標自動點讚 / Hover auto-like");
     }
     if (resources.expandBtn?.isConnected) {
-      resources.expandBtn.title = state.buttons.postExpand
-        ? "自動展開留言／回覆／更多留言（游標展開已停用）/ Comments, replies and more-comments auto-expand"
-        : "自動展開留言／回覆／更多留言 / Comments, replies and more-comments auto-expand";
+      resources.expandBtn.title = getControlText(state.buttons.postExpand
+        ? "自動展開留言／回覆／更多留言（游標展開已停用） / Comments, replies and more-comments auto-expand"
+        : "自動展開留言／回覆／更多留言 / Comments, replies and more-comments auto-expand");
+    }
+    for (const cell of resources.panel?.querySelectorAll(".ffe-drawer-cell") || []) {
+      const label = cell.querySelector(".ffe-brand-control-label");
+      if (label) label.textContent = cell.querySelector("[data-ffe-btn]")?.title || "";
     }
     updateNumericLabels();
     updateCategoryDots();
@@ -167,7 +130,6 @@
     const drawer = resources.drawerContainers?.[cat];
     const trig = resources.drawerTriggers?.[cat];
     if (!drawer || !trig) return false;
-    dismissBrandIntro();
     for (const [key, page] of Object.entries(resources.drawerContainers)) {
       page.style.display = key === cat ? "grid" : "none";
       resources.drawerTriggers[key]?.setAttribute("aria-selected", String(key === cat));
@@ -214,7 +176,7 @@
     for (let i = 0; i < elements.length; i++) cell.appendChild(elements[i]);
     const label = document.createElement("span");
     label.className = "ffe-brand-control-label";
-    label.textContent = elements[0]?.title.split(" / ")[0] || "";
+    label.textContent = elements[0]?.title || "";
     cell.append(label);
     return cell;
   }
@@ -273,7 +235,7 @@
         flex: "0 0 auto",
       });
       btn.textContent = icon;
-      btn.title = title;
+      btn.title = getControlText(title);
       btn.setAttribute("data-ffe-btn", key);
       const handler = () => {
         state.buttons[key] = !state.buttons[key];
@@ -297,7 +259,7 @@
     const colLabel = createValueLabel("ffe-label-columns");
     resources.colLabel = colLabel;
 
-    const heightBtn = createIconButton("↕️", "height", applyMultiColumnCSS, `高度控制（${CONFIG.HEIGHT_MIN}～${CONFIG.HEIGHT_MAX}vh，每次${CONFIG.HEIGHT_STEP}）/ Height control`);
+    const heightBtn = createIconButton("↕️", "height", applyMultiColumnCSS, `高度控制（${CONFIG.HEIGHT_MIN}～${CONFIG.HEIGHT_MAX}vh，每次${CONFIG.HEIGHT_STEP}） / Height control (${CONFIG.HEIGHT_MIN}–${CONFIG.HEIGHT_MAX}vh, step ${CONFIG.HEIGHT_STEP})`);
     const heightControlGroup = createControlGroup([
       createSmallButton("−", () => adjustMaxHeight(-CONFIG.HEIGHT_STEP)),
       createSmallButton("+", () => adjustMaxHeight(CONFIG.HEIGHT_STEP)),
@@ -307,22 +269,22 @@
 
     // === 2. 自動互動與淨化抽屜元件 ===
     const preventRefreshBtn = createIconButton("🔒", "preventRefresh", null, "防止切換分頁自動重新整理 / Prevent auto-refresh on tab switch");
-    const allCommentsBtn = createIconButton("📋", "allComments", () => { if (state.buttons.allComments) pump(true); }, "預設切換所有／最新留言（燈箱內按 Insert / Ctrl+Insert）/ Auto comment sort");
+    const allCommentsBtn = createIconButton("📋", "allComments", () => { if (state.buttons.allComments) pump(true); }, "預設切換所有／最新留言（燈箱內按 Insert／Ctrl+Insert） / Default All or Newest comments (Insert or Ctrl+Insert)");
     const postExpandBtn = createIconButton("📖", "postExpand", () => { if (state.buttons.postExpand) { seedInteractives(); pump(true); } }, "貼文自動展開查看更多 / Auto-expand post See More");
-    const expandBtn = createIconButton("💬", "otherExpand", () => { if (state.buttons.otherExpand) { seedInteractives(); pump(true); } }, "安全版自動展開留言（僅燈箱與單一貼文頁）/ Safe comment auto-expand");
+    const expandBtn = createIconButton("💬", "otherExpand", () => { if (state.buttons.otherExpand) { seedInteractives(); pump(true); } }, "安全版自動展開留言（僅燈箱與單一貼文頁） / Auto-expand comments in post dialogs and single-post pages");
     resources.expandBtn = expandBtn;
     const adHideBtn = createIconButton("🚫", "adHide", () => {
       seedInteractives();
       applyExtraContentFilters();
       syncCycleTimer(false);
       pump(true);
-    }, "隱藏贊助文（0ms 直接過濾）/ Hide Sponsored posts (instant CSS)", "ffe-btn-ad-hide");
+    }, "隱藏贊助文（0ms 直接過濾） / Hide Sponsored posts (instant CSS)", "ffe-btn-ad-hide");
     const hideSuggestedBtn = createIconButton("🧭", "hideSuggested", () => {
       seedInteractives();
       applyExtraContentFilters();
       syncCycleTimer(false);
       pump(true);
-    }, "隱藏推薦貼文（為你推薦／追蹤／加入）/ Hide Suggested posts (Follow/Join)", "ffe-btn-hide-suggested");
+    }, "隱藏推薦貼文（為你推薦／追蹤／加入） / Hide Suggested posts (Follow/Join)", "ffe-btn-hide-suggested");
     const likeBtn = createIconButton("❤️", "like", () => { if (!state.buttons.like) state.pendingLike = null; }, "游標自動點讚 / Hover auto-like");
     resources.likeBtn = likeBtn;
     const autoLikePostBtn = createIconButton("👍", "autoLikePost", () => {
@@ -330,8 +292,8 @@
       seedInteractives();
       syncCycleTimer(true);
       pump(true);
-    }, "貼文自動點讚（每4秒，排除留言與廣告）/ Auto-like posts every 4s");
-    const hoverBtn = createIconButton("🎯", "hoverPad", updatePadLabel, "游標觸發範圍（僅貼文）/ Post-only hover pad");
+    }, "貼文自動點讚（每4秒，排除留言與廣告） / Auto-like posts every 4s (excluding comments and ads)");
+    const hoverBtn = createIconButton("🎯", "hoverPad", updatePadLabel, "游標觸發範圍（僅貼文） / Post-only hover pad");
     resources.padBtn = hoverBtn;
     const hoverControlGroup = createControlGroup([
       createSmallButton("−", () => adjustHoverPad(-CONFIG.HOVER_PAD_STEP)),
@@ -379,8 +341,8 @@
       btn.type = "button";
       btn.id = `ffe-cat-${cat}`;
       btn.className = "ffe-cat-btn";
-      btn.title = titleText;
-      btn.textContent = titleText.split(" / ")[0];
+      btn.title = getControlText(titleText);
+      btn.textContent = getControlText(titleText);
       btn.setAttribute("role", "tab");
       btn.setAttribute("aria-controls", "ffe-drawer-" + cat);
       const dot = document.createElement("span");
@@ -430,11 +392,20 @@
       closeAllDrawers();
       toggleSettingsModal();
     });
-    menu.append(advanced);
+    const guide = document.createElement("button");
+    guide.type = "button";
+    guide.className = "ffe-brand-advanced";
+    guide.textContent = isZh ? "❔ 操作指南／重新播放教學" : "❔ Operation guide / Replay tutorial";
+    registerEventListener(guide, "click", openOperationGuide);
+    const quick = document.createElement("button");
+    quick.type = "button";
+    quick.className = "ffe-brand-advanced";
+    quick.textContent = isZh ? "快速上手" : "Quick start";
+    registerEventListener(quick, "click", () => showTutorial(getTutorialContext(), true));
+    menu.append(quick, guide, advanced);
     panel.append(settingsBtn, menu);
     registerEventListener(panel, "keydown", e => {
       if (e.key === "Escape") {
-        if (panel.querySelector(".ffe-brand-intro")) dismissBrandIntro();
         e.stopPropagation();
         closeAllDrawers();
         settingsBtn.focus();

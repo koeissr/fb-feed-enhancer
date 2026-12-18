@@ -379,16 +379,12 @@ function revealToolbarAtMediaCenter(kind, expectedHref, attempt = 0, lastCx = -1
   }
   syncNativeSideArrowsAndBottomNav(kind, centerLeft);
   startRecenterWatcher(ready?.media);
-  // 僅在多圖／多影音貼文才顯示「單擊啟動輪播、雙擊返回」提示；單一圖片／影片／Reel 不顯示輪播提示
+  if (tutorialUI.root && tutorialUI.href !== window.location.href) closeTutorial();
+  queueTutorial();
+  // 媒體教學由獨立模組依情境顯示，輪播計時不再等待舊入場提示。
   if (mvState.pendingEntryHint) {
     mvState.pendingEntryHint = false;
-    if (!isSingleMediaView(kind)) {
-      showBottomRightEntryHint(() => {
-        if (window.location.href === expectedHref && kind === "photo" && mvState.photoAutoActive) {
-          scheduleNextPhotoStep();
-        }
-      });
-    }
+    if (!isSingleMediaView(kind) && kind === "photo" && mvState.photoAutoActive) scheduleNextPhotoStep();
   } else if (kind === "photo" && mvState.photoAutoActive && !isSingleMediaView(kind)) {
     scheduleNextPhotoStep();
   }
@@ -488,7 +484,7 @@ function syncNativeMediaViewerToolbar() {
 function isWheelOverCommentsSidebar(e) {
   const t = e.target;
   if (t && t.closest) {
-    if (t.closest('[role="complementary"], [role="textbox"], [contenteditable="true"], #ffe-mv-toolbar, #ffe-mv-bottom-nav, .ww-rail, .ffe-drawer, #ffe-settings-modal')) {
+    if (t.closest('[role="complementary"], [role="textbox"], [contenteditable="true"], #ffe-mv-toolbar, #ffe-mv-bottom-nav, .ww-rail, .ffe-drawer, #ffe-settings-modal, #ffe-tutorial')) {
       return true;
     }
   }

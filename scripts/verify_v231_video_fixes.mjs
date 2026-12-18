@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * FB Feed Enhancer v2.3.1 真實 Chrome Headless CDP 專項實體驗收腳本
+ * FB Omni Enhancer v2.3.1 真實 Chrome Headless CDP 專項實體驗收腳本
  * 驗證 8 大缺陷修復：廣告徹底消音、幾何精準 hover、單一互斥與全域停播、
  * Feed 內 Reels 有聲聯動、PiP 自動續播與豁免、全影片防循環、快捷鍵捕獲快進、防重整強化
  */
@@ -10,7 +10,7 @@ const TEST_HTML = `<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
   <meta charset="utf-8" />
-  <title>FB Feed Enhancer v2.3.1 Verification</title>
+  <title>FB Omni Enhancer v2.3.1 Verification</title>
   <style>
     body { margin: 0; padding: 20px; font-family: sans-serif; height: 2000px; }
     .post { position: relative; width: 420px; margin-bottom: 24px; border: 1px solid #ccc; padding: 12px; }
