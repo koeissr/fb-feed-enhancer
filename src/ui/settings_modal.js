@@ -10,10 +10,12 @@
       return {
         ariaLabel: "Facebook 全能淨化與多欄增強器 進階設定",
         title: "⚙️ Facebook 全能淨化與多欄增強器 — 進階設定",
-        subtitle: "v3.0.1 控制中心｜所有設定即時生效並自動儲存",
+        subtitle: "v3.2.3 控制中心｜所有設定即時生效並自動儲存",
         closeTitle: "關閉設定視窗",
-        lightboxModeLabel: "媒體檢視觸發方式（貼文／留言區）",
-        lightboxModeDesc: "自游標靜止起算觸發進入官方媒體頁（預設 800ms，媒體抽屜可調 400~1200ms）；雙擊或按 ESC 關閉",
+        lightboxModeLabel: "全域滑鼠懸停觸發方式與延遲（媒體頁／點讚／留言窗／分享）",
+        lightboxModeDesc: "統一控管圖片影片開啟官方媒體頁、游標自動點讚、懸浮留言開關對話窗與懸浮分享複製連結之懸停觸發延遲（預設 800ms，與媒體抽屜同步）",
+        hoverDelayLabel: "全域滑鼠懸停觸發延遲（400～1200ms）",
+        hoverDelayDesc: "游標靜止滿此毫秒數才觸發（左下角工具列與抽屜不受此限，維持即時展開）",
         optHover: "游標靜止自動開啟（預設 800ms，抽屜可調）",
         optShift: "按住 Shift + 懸停展開",
         optButton: "僅點擊右上角 🔍 按鈕",
@@ -36,8 +38,9 @@
             items: [
               { key: "expandVirtualBuffer", label: "擴大 4 欄虛擬捲動緩衝區（延緩回捲空白）", desc: "延緩 FB 卸載已滑過的貼文（深度瀏覽仍受限於 FB 原生虛擬化回收，切換後重新整理生效）" },
               { key: "videoSeekBar", label: "影片／Reels 底部可點擊進度條", desc: "於播放或懸浮中的影片底部顯示可點擊／拖曳進度條與時間預覽（點擊不觸發暫停）" },
-              { key: "reelsAutoOpenComments", label: "Photo／Video／Reel 預設自動展開右側留言串", desc: "開啟時自動展開右側留言欄（預設）；關閉時三種媒體檢視頁一律隱藏右側留言欄" },
-              { key: "mediaCenterToast", label: "Photo／Video／Reel 頁面中央浮現 3 秒提示膠囊", desc: "進入媒體頁或切換輪播時於畫面中央顯示大字提示；取消勾選後不顯示且不占用倒數秒數" },
+              { key: "hoverCommentDialog", label: "懸浮 🗨️ 留言鈕自動開啟貼文對話窗（移出窗外自動退出）", desc: "依下方全域懸停延遲（預設 800ms）自動展開貼文對話窗；移至對話窗外空白區域滿相同秒數自動關閉" },
+              { key: "hoverShareCopy", label: "懸浮「分享」鈕自動觸發複製貼文連結", desc: "依下方全域懸停延遲（預設 800ms）靜默點開分享視窗並點擊官方「複製連結」（預設不啟用）" },
+              { key: "mediaCenterToast", label: "Photo／Video／Reel 頁面左下角浮現 3 秒提示彈窗", desc: "進入媒體頁或切換輪播時於左下角顯示白字黑底上升提示；取消勾選後不顯示且不占用倒數秒數" },
               { key: "reelsTitleHide", label: "Reels 播放時自動隱藏標題遮罩", desc: "播放 Reels 時淡出標題文字，暫停或移入滑鼠時恢復" },
               { key: "cleanRightRail", label: "隱藏右側欄（贊助／聯絡人／群聊）", desc: "移除右側欄區塊，釋放橫向瀏覽空間" },
               { key: "cleanMarketplaceTab", label: "隱藏頂部「商店」頁籤", desc: "隱藏頂部導覽列的 Marketplace 入口" },
@@ -66,10 +69,12 @@
     return {
       ariaLabel: "FB Feed Enhancer Advanced Settings",
       title: "⚙️ Facebook All-in-One Cleaner & Enhancer — Settings",
-      subtitle: "v3.0.1 Control Center | Changes apply immediately and auto-save",
+      subtitle: "v3.2.3 Control Center | Changes apply immediately and auto-save",
       closeTitle: "Close settings",
-      lightboxModeLabel: "Media Viewer Trigger Mode (Posts & Comments)",
-      lightboxModeDesc: "Opens native media page after pointer rests still (default 800ms, 400-1200ms in Media drawer); double-click or press ESC to close",
+      lightboxModeLabel: "Global Hover Trigger Mode & Delay (Media / Like / Dialog / Share)",
+      lightboxModeDesc: "Unified hover delay (default 800ms, synced with Media drawer) for media viewer, hover auto-like, comment dialog, and share link copy",
+      hoverDelayLabel: "Global hover trigger delay (400–1200ms)",
+      hoverDelayDesc: "Pointer must rest for this duration before triggering (bottom-left dock & drawers remain instant)",
       optHover: "Still-hover auto-open (Default 800ms)",
       optShift: "Hold Shift + Hover",
       optButton: "Click top-right 🔍 button only",
@@ -92,8 +97,9 @@
           items: [
             { key: "expandVirtualBuffer", label: "Expand virtual scroll buffer (mitigate blank scrollback)", desc: "Delays Facebook unloading scrolled posts in multi-column mode (deep scrollback still subject to FB virtualization; reload to apply)" },
             { key: "videoSeekBar", label: "Clickable bottom seek bar for Videos & Reels", desc: "Shows a clickable & draggable progress bar with time preview at the bottom of playing/hovered videos" },
-            { key: "reelsAutoOpenComments", label: "Auto-expand right comments sidebar on Photo/Video/Reel", desc: "Shows/auto-opens the right comments sidebar when enabled (default); hides it on all three media views when disabled" },
-            { key: "mediaCenterToast", label: "Show centered 3s hint capsule on Photo/Video/Reel", desc: "Displays large centered hints on media pages; uncheck to skip hints and start autoplay countdown immediately" },
+            { key: "hoverCommentDialog", label: "Hover 🗨️ Comment to open post dialog (hover outside to close)", desc: "Uses the global hover delay below (default 800ms) to open and close the post dialog" },
+            { key: "hoverShareCopy", label: "Hover Share to auto-copy official post link", desc: "Uses the global hover delay below (default 800ms) to silently trigger Facebook's Copy link button (disabled by default)" },
+            { key: "mediaCenterToast", label: "Show bottom-left 3s toast popup on Photo/Video/Reel", desc: "Displays a dark bottom-left slide-up toast on media pages; uncheck to skip hints and start autoplay countdown immediately" },
             { key: "reelsTitleHide", label: "Auto-hide Reels title overlay during playback", desc: "Fades out Reels caption text while playing; restores on pause or hover" },
             { key: "cleanRightRail", label: "Hide Right Rail (Sponsored / Contacts / Chats)", desc: "Removes the right sidebar to maximize feed width" },
             { key: "cleanMarketplaceTab", label: "Hide top Marketplace tab", desc: "Hides the Marketplace shortcut in the top navigation bar" },
@@ -125,10 +131,8 @@
       applyCleanerCSS();
     } else if (key === "reelsTitleHide") {
       if (!state.buttons.reelsTitleHide) clearAllReelPlayingStates();
-    } else if (key === "reelsAutoOpenComments") {
-      if (typeof syncNativeMediaViewerToolbar === "function") {
-        syncNativeMediaViewerToolbar();
-      }
+    } else if (key === "hoverCommentDialog" || key === "hoverShareCopy") {
+      if (typeof clearAllFeedHoverActions === "function") clearAllFeedHoverActions();
     } else if (key === "videoSeekBar") {
       if (typeof syncVideoSeekBar === "function") syncVideoSeekBar();
     } else if (key === "removeLoginWall") {
@@ -144,7 +148,8 @@
     const defaults = {
       expandVirtualBuffer: true,
       videoSeekBar: true,
-      reelsAutoOpenComments: true,
+      hoverCommentDialog: true,
+      hoverShareCopy: false,
       mediaCenterToast: true,
       reelsTitleHide: true,
       cleanRightRail: false,
@@ -202,6 +207,11 @@
     if (lbSelect) {
       const m = state.settings.imageLightboxMode;
       lbSelect.value = (m === "shift" || m === "button") ? m : "hover";
+    }
+    const delaySelect = modal.querySelector("#ffe-global-hover-delay");
+    if (delaySelect) {
+      const d = typeof getGlobalHoverDelayMs === "function" ? getGlobalHoverDelayMs() : 800;
+      delaySelect.value = String(d);
     }
     const kwTextarea = modal.querySelector("#ffe-keyword-blacklist");
     if (kwTextarea) {
@@ -390,6 +400,41 @@
     lbRow.appendChild(lbInfo);
     lbRow.appendChild(lbSelect);
     commentSec.appendChild(lbRow);
+
+    // 全域滑鼠懸停觸發延遲（400~1200ms）
+    const delayRow = document.createElement("div");
+    delayRow.className = "ffe-setting-row";
+    const delayInfo = document.createElement("div");
+    delayInfo.className = "ffe-setting-info";
+    const delayLabel = document.createElement("div");
+    delayLabel.className = "ffe-setting-label";
+    delayLabel.textContent = t.hoverDelayLabel;
+    const delayDesc = document.createElement("div");
+    delayDesc.className = "ffe-setting-desc";
+    delayDesc.textContent = t.hoverDelayDesc;
+    delayInfo.appendChild(delayLabel);
+    delayInfo.appendChild(delayDesc);
+
+    const delaySelect = document.createElement("select");
+    delaySelect.id = "ffe-global-hover-delay";
+    delaySelect.className = "ffe-select";
+    for (let ms = 400; ms <= 1200; ms += 100) {
+      const opt = document.createElement("option");
+      opt.value = String(ms);
+      opt.textContent = `${ms} ms`;
+      delaySelect.appendChild(opt);
+    }
+    const curDelay = typeof getGlobalHoverDelayMs === "function" ? getGlobalHoverDelayMs() : 800;
+    delaySelect.value = String(curDelay);
+    registerEventListener(delaySelect, "change", () => {
+      const safeDelay = typeof clampHoverTriggerDelay === "function" ? clampHoverTriggerDelay(delaySelect.value) : 800;
+      state.settings.imageLightboxDelay = safeDelay;
+      GM_setValue("imageLightboxDelay", safeDelay);
+      updateNumericLabels();
+    });
+    delayRow.appendChild(delayInfo);
+    delayRow.appendChild(delaySelect);
+    commentSec.appendChild(delayRow);
 
     body.appendChild(commentSec);
 

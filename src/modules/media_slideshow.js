@@ -129,59 +129,81 @@ function clickNativeNextMediaButton() {
   return false;
 }
 
-function scheduleEndAutoExit() {
+function clearSlideCheckTimer() {
+  if (mvState.slideCheckTimer) {
+    clearTimeout(mvState.slideCheckTimer);
+    mvState.slideCheckTimer = 0;
+  }
+  mvState.pendingAdvancePrevIndex = 0;
+  mvState.pendingAdvanceSeen = null;
+}
+
+function exitSlideshowAtEnd() {
   if (isSingleMediaView()) return;
   clearPhotoAutoTimer();
   clearEndExitTimer();
+  clearSlideCheckTimer();
   mvState.photoAutoActive = false;
   updateToolbarIndicators();
-  const isZh = typeof isZhLocale === "function" ? isZhLocale() : true;
-  if (typeof showFfeMiniToast === "function") {
-    showFfeMiniToast(isZh ? "🏁 已播至最後一頁，3 秒後自動退出…" : "🏁 Reached last slide, exiting in 3s…", "autoplay", 2900);
+  if (getNativeMediaRouteKind()) {
+    closeNativeMediaViewer();
   }
-  mvState.endExitTimer = setTimeout(() => {
-    mvState.endExitTimer = 0;
-    if (getNativeMediaRouteKind()) {
-      closeNativeMediaViewer();
-    }
-  }, 3000);
 }
 
 function stopPhotoAutoplay() {
   mvState.photoAutoActive = false;
   clearPhotoAutoTimer();
   clearEndExitTimer();
+  clearSlideCheckTimer();
+  mvState.slideshowVisitedKeys.clear();
   updateToolbarIndicators();
 }
 
 function advanceSlideInAutoplay() {
   const kind = getNativeMediaRouteKind();
   if (kind !== "photo" && kind !== "video") return;
-  // 僅在確定已知相簿總頁數且已達最後一頁時直接延長 3 秒退出
   if (isSingleMediaView(kind)) return;
-  if (mvState.albumIndex >= mvState.albumTotal) {
-    scheduleEndAutoExit();
+  const prevIndex = mvState.albumIndex;
+  // 已於最後一頁完整停留設定秒數（2秒／5秒）或影片播畢後，立即退出
+  if (mvState.albumTotal >= 2 && prevIndex >= mvState.albumTotal) {
+    exitSlideshowAtEnd();
     return;
   }
   const prevHref = window.location.href;
-  const seenBeforeClick = new Set(mvState.visitedMediaKeys);
+  const curKey = extractMediaKeyFromHref(prevHref);
+  if (curKey) mvState.slideshowVisitedKeys.add(curKey);
+  const seenBeforeClick = new Set(mvState.slideshowVisitedKeys);
+  clearSlideCheckTimer();
+  mvState.pendingAdvancePrevIndex = prevIndex;
+  mvState.pendingAdvanceSeen = seenBeforeClick;
   const clicked = clickNativeNextMediaButton();
   if (!clicked) {
-    scheduleEndAutoExit();
+    exitSlideshowAtEnd();
     return;
   }
-  setTimeout(() => {
-    if (!mvState.photoAutoActive) return;
-    const nextHref = window.location.href;
-    const nextKey = extractMediaKeyFromHref(nextHref);
-    if (nextHref === prevHref || (nextKey && seenBeforeClick.has(nextKey))) {
-      scheduleEndAutoExit();
+  // 僅作為「2.5 秒後仍未切頁」之逾時保底；正常切頁後改由 revealToolbarAtMediaCenter 在圖片載入顯示完成後才起算完整 2秒／5秒停留
+  mvState.slideCheckTimer = setTimeout(() => {
+    mvState.slideCheckTimer = 0;
+    if (!mvState.photoAutoActive) {
+      clearSlideCheckTimer();
       return;
     }
-    if (getNativeMediaRouteKind() === "photo") {
+    const nextHref = window.location.href;
+    const nextKey = extractMediaKeyFromHref(nextHref);
+    const nextIndex = mvState.albumIndex;
+    const wrappedToEarlier = prevIndex > 0 && nextIndex > 0 && nextIndex < prevIndex;
+    const movedForward = prevIndex > 0 && nextIndex > prevIndex;
+    clearSlideCheckTimer();
+    if (nextHref === prevHref || wrappedToEarlier || (!movedForward && nextKey && seenBeforeClick.has(nextKey))) {
+      exitSlideshowAtEnd();
+      return;
+    }
+    if (nextKey) mvState.slideshowVisitedKeys.add(nextKey);
+    // 若切頁成功但尚未排程下一輪（例如圖檔特殊狀態），補排程一次完整停留
+    if (getNativeMediaRouteKind() === "photo" && !mvState.photoAutoTimer) {
       scheduleNextPhotoStep();
     }
-  }, 380);
+  }, 2500);
 }
 
 function scheduleNextPhotoStep() {
@@ -208,6 +230,9 @@ function togglePhotoAutoplay() {
 
   const href = location.href;
   mvState.photoAutoActive = true;
+  mvState.slideshowVisitedKeys = new Set();
+  const startKey = extractMediaKeyFromHref(href);
+  if (startKey) mvState.slideshowVisitedKeys.add(startKey);
   clearEndExitTimer();
   const sec = Number(state.settings.lightboxPhotoAutoSec) === 5 ? 5 : 2;
   const video = kind === "video" ? findPrimaryNativeVideo() : null;

@@ -78,9 +78,20 @@ function videoUnderLayer(layer, x, y) {
   return null;
 }
 
+function isBlockedByActiveDialog(el) {
+  if (!el || getNativeMediaRouteKind()) return false;
+  const dialogs = typeof getActiveFbDialogs === "function" ? getActiveFbDialogs() : [];
+  if (!dialogs.length) return false;
+  for (let i = 0; i < dialogs.length; i++) {
+    if (dialogs[i].contains(el)) return false;
+  }
+  return true;
+}
+
 function findClickableMediaEntry(mediaEl, overlay = null) {
   if (!mediaEl || !mediaEl.isConnected) return null;
   if (mediaEl.closest(MV_UPPER_LAYER_SEL)) return null;
+  if (isBlockedByActiveDialog(mediaEl)) return null;
   if (isInsideNativeMainStage(mediaEl)) return null;
 
   if (mediaEl.tagName === "IMG") {

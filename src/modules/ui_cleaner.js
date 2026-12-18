@@ -4,15 +4,17 @@
     rules.push('[data-ffe-filtered="1"]{display:none !important}');
     // 官方媒體頁（Photo / Video / Reel）關閉自動展開右側留言欄時之非破壞式隱藏
     rules.push('[data-ffe-media-comments-hidden="1"]{display:none !important}');
+    // 靜默自動複製貼文連結期間將分享對話窗降至 0.01 肉眼隱形（不可設 0，避免 FB 延遲階段 2 短網址 GraphQL 請求）
+    rules.push('html[data-ffe-silent-share="1"] div[role="dialog"]{opacity:0.01 !important;transition:none !important}');
     // Reels 播放時自動隱藏底部標題與文字遮罩（滑鼠懸停底部或暫停時恢復；不設 pointer-events:none 以確保 :hover 可恢復）
     rules.push(
       '[data-ffe-reel-playing="1"] [data-ffe-reel-overlay="1"]{opacity:0 !important;transition:opacity .25s ease !important}',
       '[data-ffe-reel-playing="1"] [data-ffe-reel-overlay="1"]:hover{opacity:1 !important}'
     );
-    // 隱藏右側欄（贊助廣告、聯絡人、群聊）
+    // 隱藏右側欄（贊助廣告、聯絡人、群聊；進入 Photo/Video/Reel 媒體頁時自動讓位給留言側邊欄開關）
     if (state.buttons.cleanRightRail) {
       rules.push(
-        'div[role="complementary"]{display:none !important}'
+        'html:not([data-ffe-media-view="1"]) div[role="complementary"]{display:none !important}'
       );
     }
     // 隱藏頂部導覽列「商店 / Marketplace」頁籤

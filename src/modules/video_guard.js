@@ -13,8 +13,7 @@
       return;
     }
     const mediaCenter = typeof getPrimaryMediaCenterPoint === "function" ? getPrimaryMediaCenterPoint() : null;
-    const useCenterOverlay = !!(mediaCenter && state.buttons.mediaCenterToast);
-    // 若使用者關閉「媒體頁中央提示膠囊」，進場與輪播提示直接略過且不占用倒數秒數
+    // 若使用者關閉「媒體頁提示彈窗」，進場與輪播提示直接略過且不占用倒數秒數
     if (mediaCenter && !state.buttons.mediaCenterToast && (kind === "entry-hint" || kind === "autoplay")) {
       if (typeof onDone === "function") {
         try {
@@ -38,61 +37,45 @@
     toast.setAttribute("data-ffe-toast-kind", kind);
     toast.textContent = text;
 
-    if (useCenterOverlay) {
-      // 官方媒體頁：80% 透明（rgba 0.2）膠囊大字體，固定於圖片／影片正中央，預設 3 秒消失
-      Object.assign(toast.style, {
-        position: "fixed",
-        left: `${Math.round(mediaCenter.x)}px`,
-        top: `${Math.round(mediaCenter.y)}px`,
-        transform: "translate(-50%, -50%)",
-        zIndex: "10065",
-        padding: "14px 28px",
-        borderRadius: "999px",
-        backgroundColor: "rgba(247, 248, 250, 0.2)",
-        color: "#FFFFFF",
-        border: "1px solid rgba(255, 255, 255, 0.38)",
-        boxShadow: "0 8px 28px rgba(15, 23, 42, 0.24)",
-        backdropFilter: "blur(6px)",
-        fontSize: "19px",
-        fontWeight: "700",
-        lineHeight: "1.4",
-        letterSpacing: "0.02em",
-        textShadow: "0 2px 8px rgba(0, 0, 0, 0.88), 0 0 2px rgba(0, 0, 0, 0.95)",
-        maxWidth: "80vw",
-        textAlign: "center",
-        pointerEvents: "none",
-        fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Noto Sans TC',sans-serif",
-        transition: "opacity 0.22s ease",
-        opacity: "1",
-      });
-    } else {
-      Object.assign(toast.style, {
-        position: "fixed",
-        left: "66px",
-        bottom: "24px",
-        zIndex: "10060",
-        padding: "8px 14px",
-        borderRadius: "10px",
-        backgroundColor: "#F7F8FA",
-        color: "#2D3748",
-        border: "1px solid #CBD5E0",
-        boxShadow: "0 8px 24px rgba(45,55,72,0.14)",
-        fontSize: "12.5px",
-        fontWeight: "600",
-        lineHeight: "1.4",
-        pointerEvents: "none",
-        fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Noto Sans TC',sans-serif",
-        transition: "opacity 0.25s ease",
-        opacity: "1",
-      });
-    }
+    // 全域統一對齊 Facebook 官方左下角大片白字黑底上升彈窗（避開左側工具列）
+    Object.assign(toast.style, {
+      position: "fixed",
+      left: "68px",
+      bottom: "20px",
+      zIndex: "10065",
+      minWidth: "280px",
+      maxWidth: "min(460px, calc(100vw - 92px))",
+      padding: "16px 22px",
+      borderRadius: "10px",
+      backgroundColor: "#242526",
+      color: "#F2F4F7",
+      border: "1px solid rgba(255, 255, 255, 0.12)",
+      boxShadow: "0 10px 30px rgba(0, 0, 0, 0.42)",
+      fontSize: "15.5px",
+      fontWeight: "600",
+      lineHeight: "1.45",
+      letterSpacing: "0.01em",
+      textAlign: "left",
+      pointerEvents: "none",
+      fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Noto Sans TC',sans-serif",
+      transition: "opacity 0.22s ease, transform 0.22s ease",
+      opacity: "0",
+      transform: "translateY(18px)",
+    });
     document.body.appendChild(toast);
     activeToastEl = toast;
+    requestAnimationFrame(() => {
+      if (activeToastEl === toast && toast.isConnected) {
+        toast.style.opacity = "1";
+        toast.style.transform = "translateY(0)";
+      }
+    });
     const ms = Math.max(400, Number(durationMs) || 2000);
     activeToastTimer = setTimeout(() => {
       activeToastTimer = 0;
       if (activeToastEl === toast) {
         toast.style.opacity = "0";
+        toast.style.transform = "translateY(12px)";
         setTimeout(() => {
           if (toast.isConnected) toast.remove();
           if (activeToastEl === toast) activeToastEl = null;

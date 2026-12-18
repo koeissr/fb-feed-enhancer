@@ -39,9 +39,11 @@ const mvState = {
   rotateBtn: null,
   resetBtn: null,
   vidControlsEl: null,
+  vidPlayPauseBtn: null,
   vidVolLabelEl: null,
   vidSpeedLabelEl: null,
   vidLoopBtn: null,
+  commentsBtn: null,
   pipBtn: null,
   downloadBtn: null,
   closeBtn: null,
@@ -53,6 +55,9 @@ const mvState = {
   photoAutoActive: false,
   photoAutoTimer: 0,
   endExitTimer: 0,
+  slideCheckTimer: 0,
+  pendingAdvancePrevIndex: 0,
+  pendingAdvanceSeen: null,
   videoAdvancedHref: "",
   clickDelayTimer: 0,
   scale: 1,
@@ -69,6 +74,7 @@ const mvState = {
   lastRouteHref: "",
   lastAutoCommentReelId: "",
   autoCommentTimer: 0,
+  lastWheelNavAt: 0,
   syncTimer: 0,
   layoutObserver: null,
   layoutFrame: 0,
@@ -79,6 +85,7 @@ const mvState = {
   albumTotal: 0,
   albumIndex: 0,
   visitedMediaKeys: new Set(),
+  slideshowVisitedKeys: new Set(),
 };
 
 function clampHoverTriggerDelay(val) {
@@ -86,6 +93,10 @@ function clampHoverTriggerDelay(val) {
   if (!Number.isFinite(n)) return HOVER_OPEN_DEFAULT_DELAY;
   const snapped = Math.round(n / 100) * 100;
   return Math.max(HOVER_OPEN_MIN_DELAY, Math.min(HOVER_OPEN_MAX_DELAY, snapped));
+}
+
+function getGlobalHoverDelayMs() {
+  return clampHoverTriggerDelay(state.settings.imageLightboxDelay);
 }
 
 function getNativeMediaRouteKind(p = window.location.pathname) {
@@ -211,7 +222,7 @@ function seedAlbumFromTriggerCard(mediaEl) {
   const selector = '[role="article"], [aria-posinset], [role="dialog"]';
   const card = mediaEl?.closest(selector);
   const ids = new Set();
-  let extra = 0;
+  let badgeTotal = 0;
   if (card) {
     for (const link of card.querySelectorAll('a[href*="fbid="], a[href*="/videos/"], a[href*="/watch"]')) {
       if (link.closest(selector) !== card || link.origin !== location.origin) continue;
@@ -221,11 +232,12 @@ function seedAlbumFromTriggerCard(mediaEl) {
       if (!/^[pv]:\d+$/.test(key)) continue;
       ids.add(key);
       const badge = link.textContent.trim().match(/^\+(\d{1,3})$/);
-      if (badge) extra = Math.max(extra, Number(badge[1]));
+      // 「剩下 N 個項目」包含角標所在格，只加上前面的相異附件。
+      if (badge) badgeTotal = Math.max(badgeTotal, ids.size - 1 + Number(badge[1]));
     }
   }
   mvState.albumIds = [...ids];
-  mvState.albumTotal = ids.size + extra;
+  mvState.albumTotal = Math.max(ids.size, badgeTotal);
   mvState.albumSetKey = "";
   mvState.visitedMediaKeys.clear();
 }

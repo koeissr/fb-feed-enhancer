@@ -18,7 +18,7 @@
     if (!state.isActivePage) return;
     const target = e.target;
     if (!target || target.nodeType !== 1) return;
-    const btn = target.closest(LIKE_SELECTOR);
+    const btn = typeof resolveLikeTarget === "function" ? resolveLikeTarget(target) : target.closest(LIKE_SELECTOR);
     if (!btn || recentlyClicked.has(btn)) return;
     pendingUnlike.set(btn, performance.now());
     trimMap(pendingUnlike, CONFIG.MAX_UNLIKE_PENDING);
@@ -99,10 +99,10 @@
     }
     if (bestSee && bestSeeD <= bestLikeD) {
       if (trySeeMore(bestSee)) return true;
-      if (bestLike) return tryLike(bestLike, t);
+      if (bestLike) return typeof scheduleAutoLikeHover === "function" ? scheduleAutoLikeHover(bestLike, pad) : false;
       return false;
     }
-    if (bestLike) return tryLike(bestLike, t);
+    if (bestLike) return typeof scheduleAutoLikeHover === "function" ? scheduleAutoLikeHover(bestLike, pad) : false;
     return false;
   }
   function hoverAct(e, t) {
@@ -121,26 +121,8 @@
       }
     }
     if (wantLike) {
-      for (let i = 0; i < len; i++) {
-        const el = path[i];
-        if (el.nodeType !== 1) continue;
-        if (el.matches(CONFIG.COMMENT_LIKE_SELECTOR)) {
-          tryLike(el, t);
-          return;
-        }
-        if (el.matches(CONFIG.POST_LIKE_SELECTOR)) {
-          if (wantPostLike) tryLike(el, t);
-          return;
-        }
-        // 支援官方媒體頁右側欄與新版緊湊按讚鈕（僅有圖示與數字，無舊版 .x5ve5x3 class）
-        if (el.getAttribute("role") === "button" || el.tagName === "BUTTON") {
-          const aria = (el.getAttribute("aria-label") || "").trim();
-          if (/^(?:讚|赞|Like)$/i.test(aria) && el.getAttribute("aria-pressed") !== "true") {
-            if (wantPostLike || !isPostLike(el)) tryLike(el, t);
-            return;
-          }
-        }
-      }
+      const btn = typeof resolveLikeTarget === "function" ? resolveLikeTarget(e.target) : null;
+      if (btn) return;
     }
     proximityHit(e, t, wantSee, wantPostLike);
   }

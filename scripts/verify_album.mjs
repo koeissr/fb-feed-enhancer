@@ -42,7 +42,7 @@ await runChrome(`<!doctype html><meta charset="utf-8"><body>
       const bar=document.querySelector("#ffe-mv-toolbar");
       if(!bar?.offsetWidth)throw Error("工具列未顯示");
       const buttons=Array.from(bar.querySelectorAll("button")).filter(b=>b.offsetWidth);
-      return [bar.innerText.match(/\\d+\\s*\\/\\s*[?\\d]+/)?.[0]??"",buttons.some(b=>/播放|Play|Pause|暫停/.test(b.textContent)),
+      return [bar.innerText.match(/\\d+\\s*\\/\\s*[?\\d]+/)?.[0]??"",buttons.some(b=>b.id!=="ffe-mv-vid-play-pause" && /播放|Play|Pause|暫停/.test(b.textContent)),
         buttons.some(b=>b.textContent.includes("⏱")),!!document.querySelector('[data-ffe-toast-kind="entry-hint"],[data-ffe-toast-kind="autoplay"]')];
     }
     await enter(add("10240809445992439","a.1918111631459"));

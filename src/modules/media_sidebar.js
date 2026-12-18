@@ -71,34 +71,119 @@ function findRightMediaCommentsSidebar() {
   return null;
 }
 
+function isMediaCommentsSidebarOpenPref() {
+  return !!state.settings.mediaCommentsSidebarOpen;
+}
+
+function setMediaCommentsSidebarOpen(open, opts = {}) {
+  const next = !!open;
+  state.settings.mediaCommentsSidebarOpen = next;
+  if (opts.persist !== false) {
+    GM_setValue("mediaCommentsSidebarOpen", next);
+    GM_setValue("reelsAutoOpenCommentsEnabled", next);
+  }
+  if (!opts.fromReelNative) {
+    const kind = getNativeMediaRouteKind();
+    if (kind === "reel" && next) {
+      mvState.lastAutoCommentReelId = "";
+    }
+    syncMediaCommentsSidebarVisibility(kind);
+  }
+  if (typeof updateToolbarIndicators === "function") updateToolbarIndicators();
+}
+
+function toggleMediaCommentsSidebar() {
+  setMediaCommentsSidebarOpen(!isMediaCommentsSidebarOpenPref(), { persist: true });
+}
+
+function findReelNativeCloseCommentsButton() {
+  const sidebar = findRightMediaCommentsSidebar();
+  if (!sidebar) return null;
+  const btns = sidebar.querySelectorAll('[role="button"][aria-label], button[aria-label]');
+  for (let i = 0; i < btns.length; i++) {
+    const btn = btns[i];
+    if (!btn.isConnected) continue;
+    const label = (btn.getAttribute("aria-label") || "").trim();
+    if (/^(?:關閉|关闭|Close|隱藏留言|Hide comments)$/i.test(label)) {
+      const r = btn.getBoundingClientRect();
+      if (r.width >= 16 && r.height >= 16) return btn;
+    }
+  }
+  return null;
+}
+
 function syncMediaCommentsSidebarVisibility(kind) {
   const k = kind || getNativeMediaRouteKind();
   if (!k) {
+    document.documentElement?.removeAttribute("data-ffe-media-view");
     restoreHiddenMediaCommentsPanels();
     return;
   }
-  if (state.buttons.reelsAutoOpenComments) {
+  document.documentElement?.setAttribute("data-ffe-media-view", "1");
+  if (isMediaCommentsSidebarOpenPref()) {
     restoreHiddenMediaCommentsPanels();
     if (k === "reel") {
       maybeAutoOpenReelComments();
+    } else {
+      recenterViewerChrome(k);
+      setTimeout(() => recenterViewerChrome(k), 140);
     }
     return;
   }
-  // 關閉狀態：Photo / Video / Reel 一律不展開右側留言欄（若已展開則非破壞式隱藏並置中舞台）
+  // 關閉狀態：Photo / Video / Reel 一律收合右側留言欄並置中舞台
   if (mvState.autoCommentTimer) {
     clearTimeout(mvState.autoCommentTimer);
     mvState.autoCommentTimer = 0;
+  }
+  if (k === "reel") {
+    const primaryVid = findPrimaryNativeVideo();
+    if (isReelCommentsPanelOpen(primaryVid)) {
+      const closeBtn = findReelNativeCloseCommentsButton();
+      if (closeBtn) {
+        mvState.lastAutoCommentReelId = getCurrentReelId();
+        try {
+          closeBtn.click();
+        } catch { }
+        setTimeout(() => recenterViewerChrome("reel"), 240);
+        return;
+      }
+    }
   }
   const sidebar = findRightMediaCommentsSidebar();
   if (sidebar && sidebar.getAttribute("data-ffe-media-comments-hidden") !== "1") {
     sidebar.setAttribute("data-ffe-media-comments-hidden", "1");
     recenterViewerChrome(k);
+    setTimeout(() => recenterViewerChrome(k), 140);
   }
+}
+
+function handleReelNativeCommentsClick(e) {
+  if (!e || e.isTrusted === false || !state.isActivePage) return;
+  if (getNativeMediaRouteKind() !== "reel") return;
+  const t = e.target;
+  if (!t || (t.closest && t.closest("#ffe-mv-toolbar, #ffe-mv-bottom-nav, .ww-rail, .ffe-drawer, #ffe-settings-modal"))) return;
+  const btn = t.closest ? t.closest('[role="button"][aria-label], button[aria-label]') : null;
+  if (!btn) return;
+  const label = (btn.getAttribute("aria-label") || "").trim();
+  const isToggleBtn = /(?:留言|评论|Comment)/i.test(label) && !/(?:撰寫|輸入|Write|Sort|排序|讚|Like|回覆|Reply)/i.test(label);
+  const inRightPanel = !!findRightMediaCommentsSidebar()?.contains(btn);
+  const isCloseBtn = inRightPanel && /^(?:關閉|关闭|Close|隱藏留言|Hide comments)$/i.test(label);
+  if (!isToggleBtn && !isCloseBtn) return;
+  const reelId = getCurrentReelId();
+  setTimeout(() => {
+    if (getNativeMediaRouteKind() !== "reel" || getCurrentReelId() !== reelId) return;
+    const actualOpen = isReelCommentsPanelOpen(findPrimaryNativeVideo());
+    if (!actualOpen) mvState.lastAutoCommentReelId = reelId;
+    if (actualOpen !== isMediaCommentsSidebarOpenPref()) {
+      setMediaCommentsSidebarOpen(actualOpen, { persist: true, fromReelNative: true });
+    }
+    recenterViewerChrome("reel");
+  }, 360);
 }
 
 // === M4：Reels 進入時預設自動展開右側留言串（三重防重複收合 + 展開後自動同步工具列位置） ===
 function maybeAutoOpenReelComments(attempt = 0) {
-  if (!state.buttons.reelsAutoOpenComments) return;
+  if (!isMediaCommentsSidebarOpenPref()) return;
   if (getNativeMediaRouteKind() !== "reel") return;
   const reelId = getCurrentReelId();
   if (!reelId || reelId === mvState.lastAutoCommentReelId) return;
@@ -108,7 +193,7 @@ function maybeAutoOpenReelComments(attempt = 0) {
   }
   mvState.autoCommentTimer = setTimeout(() => {
     mvState.autoCommentTimer = 0;
-    if (!state.buttons.reelsAutoOpenComments || getNativeMediaRouteKind() !== "reel") return;
+    if (!isMediaCommentsSidebarOpenPref() || getNativeMediaRouteKind() !== "reel") return;
     if (getCurrentReelId() !== reelId) return;
     const primaryVid = findPrimaryNativeVideo();
     // 三重防呆：若右側留言欄已展開（含下捲到第 2 則繼承展開狀態），絕不誤點導致收起！

@@ -9,6 +9,7 @@
 // @match              https://web.facebook.com/*
 // @grant              GM_setValue
 // @grant              GM_getValue
+// @grant              GM_setClipboard
 // @grant              GM_download
 // @grant              GM_xmlhttpRequest
 // @grant              unsafeWindow

@@ -1,7 +1,30 @@
   function updateButtonStyle(btn, isActive) {
-    btn.style.backgroundColor = isActive ? "#7D9D8B" : "#E5E7EB";
-    btn.style.color = isActive ? "#FFFFFF" : "#2D3748";
+    btn.style.backgroundColor = isActive ? "#769181" : "#EFEAE4";
+    btn.style.color = isActive ? "#FFFFFF" : "#4A3F35";
+    btn.style.border = isActive ? "1px solid #657F70" : "1px solid #C8BCB0";
   }
+  function createBrandLogoSvg() {
+    const img = document.createElement("img");
+    img.src = "__FFE_BRAND_LOGO_DATA_URL__";
+    img.alt = "";
+    img.width = 40;
+    img.height = 40;
+    img.style.cssText = "display:block;width:40px;height:40px;border-radius:50%;object-fit:cover";
+    return img;
+  }
+  function mountBrandPanel() {
+    const panel = resources.panel;
+    if (!panel || !state.isActivePage) return;
+    const nav = document.querySelector('[role="navigation"][aria-label="帳號控制項和設定"],[role="navigation"][aria-label="Account controls and settings"],[role="navigation"][aria-label="帐号控制项和设置"]');
+    if (nav) {
+      if (panel.parentElement !== nav) nav.prepend(panel);
+      panel.classList.remove("ffe-brand-fallback");
+    } else {
+      if (!panel.isConnected) document.body.append(panel);
+      panel.classList.add("ffe-brand-fallback");
+    }
+  }
+  let brandMountObserver = null;
   function createValueLabel(id) {
     const el = document.createElement("div");
     if (id) el.id = id;
@@ -12,7 +35,7 @@
       lineHeight: "1.1",
       fontFamily: "ui-monospace,monospace",
       fontWeight: "bold",
-      color: "#6B8E9F",
+      color: "#8A6D5D",
       whiteSpace: "nowrap",
     });
     return el;
@@ -21,19 +44,19 @@
     const isZh = typeof isZhLocale === "function" ? isZhLocale() : true;
     if (resources.colLabel?.isConnected) {
       resources.colLabel.textContent = isZh ? `${state.settings.columns}欄` : `${state.settings.columns}col`;
-      resources.colLabel.style.color = state.buttons.columns ? "#6B8E9F" : "#718096";
+      resources.colLabel.style.color = state.buttons.columns ? "#8A6D5D" : "#8D8176";
     }
     if (resources.heightLabel?.isConnected) {
       resources.heightLabel.textContent = `${state.settings.maxHeight}vh`;
-      resources.heightLabel.style.color = state.buttons.height ? "#6B8E9F" : "#718096";
+      resources.heightLabel.style.color = state.buttons.height ? "#8A6D5D" : "#8D8176";
     }
     if (resources.volLabel?.isConnected) {
       resources.volLabel.textContent = `${Math.round(state.settings.volume * 100)}%`;
-      resources.volLabel.style.color = state.buttons.volume ? "#6B8E9F" : "#718096";
+      resources.volLabel.style.color = state.buttons.volume ? "#8A6D5D" : "#8D8176";
     }
     if (resources.speedLabel?.isConnected) {
       resources.speedLabel.textContent = `${Number(state.settings.playbackRate).toFixed(2).replace(/\.00$/, ".0").replace(/(\.\d)0$/, "$1")}x`;
-      resources.speedLabel.style.color = state.buttons.speed ? "#6B8E9F" : "#718096";
+      resources.speedLabel.style.color = state.buttons.speed ? "#8A6D5D" : "#8D8176";
     }
     if (resources.lightboxLabel?.isConnected) {
       const m = state.settings.imageLightboxMode;
@@ -45,7 +68,7 @@
           : m === "button"
             ? "🔍"
             : `${d}ms`;
-      resources.lightboxLabel.style.color = state.buttons.imageLightbox ? "#6B8E9F" : "#718096";
+      resources.lightboxLabel.style.color = state.buttons.imageLightbox ? "#8A6D5D" : "#8D8176";
     }
   }
   function updatePadLabel() {
@@ -54,7 +77,7 @@
     }
     if (resources.padLabel?.isConnected) {
       resources.padLabel.textContent = state.buttons.hoverPad ? `${state.settings.hoverPad}px` : "off";
-      resources.padLabel.style.color = state.buttons.hoverPad ? "#6B8E9F" : "#718096";
+      resources.padLabel.style.color = state.buttons.hoverPad ? "#8A6D5D" : "#8D8176";
     }
   }
   function updateModeLabels() {
@@ -75,7 +98,6 @@
     const map = {
       layout: state.buttons.sidebar || state.buttons.columns || state.buttons.height,
       feed: state.buttons.preventRefresh || state.buttons.allComments || state.buttons.postExpand || state.buttons.otherExpand || state.buttons.adHide || state.buttons.hideSuggested || state.buttons.like || state.buttons.autoLikePost || state.buttons.hoverPad,
-      media: state.buttons.volume || state.buttons.speed || state.buttons.imageLightbox || state.buttons.videoHotkeys || state.buttons.reelPauseOnEnd,
     };
     for (const [cat, hasOn] of Object.entries(map)) {
       const btn = resources.drawerTriggers?.[cat];
@@ -86,6 +108,10 @@
   }
   function closeAllDrawers() {
     resources.activeDrawer = null;
+    if (resources.panel?.isConnected) {
+      resources.panel.querySelector(".ffe-brand-menu")?.setAttribute("hidden", "");
+      resources.settingsBtn?.setAttribute("aria-expanded", "false");
+    }
     for (const [cat, drawer] of Object.entries(resources.drawerContainers || {})) {
       if (drawer?.isConnected) {
         drawer.classList.remove("ffe-drawer-open");
@@ -99,18 +125,15 @@
     const drawer = resources.drawerContainers?.[cat];
     const trig = resources.drawerTriggers?.[cat];
     if (!drawer || !trig) return false;
-    const willOpen = resources.activeDrawer !== cat;
-    closeAllDrawers();
-    if (willOpen) {
-      const r = trig.getBoundingClientRect();
-      const topPos = Math.max(12, Math.min(window.innerHeight - 96, r.top - 10));
-      drawer.style.top = `${Math.round(topPos)}px`;
-      drawer.style.display = "flex";
-      drawer.classList.add("ffe-drawer-open");
-      trig.classList.add("ffe-cat-active");
-      resources.activeDrawer = cat;
+    for (const [key, page] of Object.entries(resources.drawerContainers)) {
+      page.style.display = key === cat ? "grid" : "none";
+      resources.drawerTriggers[key]?.setAttribute("aria-selected", String(key === cat));
+      if (resources.drawerTriggers[key]) resources.drawerTriggers[key].tabIndex = key === cat ? 0 : -1;
     }
-    return willOpen;
+    resources.panel.querySelector(".ffe-brand-menu").removeAttribute("hidden");
+    resources.settingsBtn.setAttribute("aria-expanded", "true");
+    resources.activeDrawer = cat;
+    return true;
   }
   function createSmallButton(text, action) {
     const btn = document.createElement("button");
@@ -122,8 +145,9 @@
       fontSize: "12px",
       width: "19px",
       textAlign: "center",
-      backgroundColor: "#F2F4F7",
-      color: "#2D3748",
+      backgroundColor: "#EFEAE4",
+      color: "#4A3F35",
+      border: "1px solid #C8BCB0",
       lineHeight: "1",
     });
     btn.textContent = text;
@@ -145,12 +169,16 @@
     const cell = document.createElement("div");
     cell.className = "ffe-drawer-cell";
     for (let i = 0; i < elements.length; i++) cell.appendChild(elements[i]);
+    const label = document.createElement("span");
+    label.className = "ffe-brand-control-label";
+    label.textContent = elements[0]?.title.split(" / ")[0] || "";
+    cell.append(label);
     return cell;
   }
   let outsideDrawerListenerBound = false;
   function createControlPanel() {
     if (!state.isActivePage || !document.body) return;
-    if (state.panelCreated && resources.panel?.isConnected) return;
+    if (state.panelCreated && resources.panel) { mountBrandPanel(); return; }
     if (resources.panel && !resources.panel.isConnected) {
       for (const drawer of Object.values(resources.drawerContainers || {})) {
         if (drawer?.isConnected) drawer.remove();
@@ -175,22 +203,17 @@
     const panel = document.createElement("div");
     panel.className = "ww-rail";
     panel.id = "ffe-dock";
-    Object.assign(panel.style, {
-      position: "fixed",
-      left: "8px",
-      bottom: "36px",
-      zIndex: "9999",
-      display: "flex",
-      flexDirection: "column",
-      gap: "6px",
-      backgroundColor: "rgba(247,248,250,0.95)",
-      border: "1px solid #CBD5E0",
-      boxShadow: "0 6px 20px rgba(45,55,72,0.14)",
-      backdropFilter: "blur(6px)",
-      padding: "8px",
-      borderRadius: "12px",
-    });
-
+    panel.classList.add("ffe-brand-panel");
+    const menu = document.createElement("div");
+    menu.className = "ffe-brand-menu";
+    menu.id = "ffe-brand-menu";
+    menu.hidden = true;
+    menu.setAttribute("role", "dialog");
+    menu.setAttribute("aria-label", "FB Omni Enhancer");
+    const tabs = document.createElement("div");
+    tabs.className = "ffe-brand-tabs";
+    tabs.setAttribute("role", "tablist");
+    menu.append(tabs);
     const createIconButton = (icon, key, action, title = "", id = "") => {
       const btn = document.createElement("button");
       if (id) btn.id = id;
@@ -275,115 +298,18 @@
     resources.padLabel = padLabel;
 
     // === 3. 影片與媒體抽屜元件（音量聯動、統一倍速、懸浮播放、PiP、快捷鍵、Reels 播完暫停） ===
-    const volumeBtn = createIconButton(
-      "🔊",
-      "volume",
-      () => {
-        if (state.buttons.volume) {
-          refreshVideoList();
-          syncNativeMuteButton(true);
-        } else {
-          syncNativeMuteButton(false);
-        }
-      },
-      "音量控制與靜音聯動 / Volume control & mute sync",
-      "ffe-btn-volume",
-    );
-    const volumeControlGroup = createControlGroup([
-      createSmallButton("−", () => adjustVolume(-0.1)),
-      createSmallButton("+", () => adjustVolume(0.1)),
-    ]);
-    const volLabel = createValueLabel("ffe-label-volume");
-    resources.volLabel = volLabel;
-
-    const speedBtn = createIconButton(
-      "⏩",
-      "speed",
-      () => {
-        applySpeedToAllVideos();
-      },
-      "統一倍速控制（0.5x～3.0x，跨 Reels/Watch/Feed 記憶套用）/ Unified playback speed",
-      "ffe-btn-speed",
-    );
-    const speedControlGroup = createControlGroup([
-      createSmallButton("−", () => adjustPlaybackSpeed(-SPEED_STEP)),
-      createSmallButton("+", () => adjustPlaybackSpeed(SPEED_STEP)),
-    ]);
-    const speedLabel = createValueLabel("ffe-label-speed");
-    resources.speedLabel = speedLabel;
-
-    const adjustLightboxDelay = (delta) => {
-      const next = typeof clampHoverTriggerDelay === "function"
-        ? clampHoverTriggerDelay((state.settings.imageLightboxDelay || 800) + delta)
-        : 800;
-      state.settings.imageLightboxDelay = next;
-      GM_setValue("imageLightboxDelay", next);
-      if (state.settings.imageLightboxMode !== "hover") {
-        state.settings.imageLightboxMode = "hover";
-        GM_setValue("imageLightboxMode", "hover");
-      }
-      if (!state.buttons.imageLightbox) {
-        state.buttons.imageLightbox = true;
-        GM_setValue("imageLightboxEnabled", true);
-        const lbBtnEl = document.getElementById("ffe-btn-lightbox");
-        if (lbBtnEl) updateButtonStyle(lbBtnEl, true);
-      }
-      updateNumericLabels();
-      updateCategoryDots();
-      syncSettingsModalValues();
-    };
-
-    const lightboxBtn = createIconButton(
-      "🎞️",
-      "imageLightbox",
-      () => {
-        if (!state.buttons.imageLightbox && typeof teardownMediaViewerEnhancer === "function") {
-          teardownMediaViewerEnhancer();
-        } else if (typeof syncNativeMediaViewerToolbar === "function") {
-          syncNativeMediaViewerToolbar();
-        }
-        updateNumericLabels();
-        syncSettingsModalValues();
-      },
-      "圖片／影片懸浮自動開啟官方檢視頁（預設靜止 800ms，含頂部操控列與一鍵下載）/ Hover to open native media viewer",
-      "ffe-btn-lightbox",
-    );
-    const lightboxControlGroup = createControlGroup([
-      createSmallButton("−", () => adjustLightboxDelay(-200)),
-      createSmallButton("+", () => adjustLightboxDelay(200)),
-    ]);
-    const lightboxLabel = createValueLabel("ffe-label-lightbox");
-    resources.lightboxLabel = lightboxLabel;
-
-    const hotkeysBtn = createIconButton(
-      "⌨️",
-      "videoHotkeys",
-      null,
-      "影片快捷鍵（←/→ 快退快進 5 秒、[/] 調整倍速、P 子母畫面、F 全螢幕）/ Video hotkeys (←/→ 5s, [/] speed, P PiP, F fullscreen)",
-      "ffe-btn-hotkeys",
-    );
-
-    const reelPauseBtn = createIconButton(
-      "🔁",
-      "reelPauseOnEnd",
-      () => {
-        const list = document.querySelectorAll("video");
-        for (let i = 0; i < list.length; i++) applyReelLoopPolicyTo(list[i]);
-      },
-      "所有影片播完自動暫停（開啟＝播完暫停不循環；關閉＝原生循環）/ Pause all videos at end instead of looping",
-      "ffe-btn-reel-pause",
-    );
-
     const buildDrawer = (cat, titleText, cells) => {
       const drawer = document.createElement("div");
       drawer.id = `ffe-drawer-${cat}`;
-      drawer.className = "ffe-drawer";
+      drawer.className = "ffe-brand-page";
+      drawer.setAttribute("role", "tabpanel");
+      drawer.setAttribute("aria-labelledby", "ffe-cat-" + cat);
       const titleEl = document.createElement("div");
       titleEl.className = "ffe-drawer-title";
       titleEl.textContent = titleText;
       drawer.appendChild(titleEl);
       for (let i = 0; i < cells.length; i++) drawer.appendChild(cells[i]);
-      document.body.appendChild(drawer);
+      menu.appendChild(drawer);
       resources.drawerContainers[cat] = drawer;
       return drawer;
     };
@@ -405,21 +331,15 @@
       createDrawerCell([autoLikePostBtn]),
       createDrawerCell([hoverBtn, hoverControlGroup, padLabel]),
     ]);
-    buildDrawer("media", isZh ? "影片媒體" : "Media", [
-      createDrawerCell([volumeBtn, volumeControlGroup, volLabel]),
-      createDrawerCell([speedBtn, speedControlGroup, speedLabel]),
-      createDrawerCell([lightboxBtn, lightboxControlGroup, lightboxLabel]),
-      createDrawerCell([hotkeysBtn]),
-      createDrawerCell([reelPauseBtn]),
-    ]);
-
     const createCategoryTrigger = (cat, icon, titleText) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.id = `ffe-cat-${cat}`;
       btn.className = "ffe-cat-btn";
       btn.title = titleText;
-      btn.textContent = icon;
+      btn.textContent = titleText.split(" / ")[0];
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-controls", "ffe-drawer-" + cat);
       const dot = document.createElement("span");
       dot.className = "ffe-cat-dot";
       btn.appendChild(dot);
@@ -433,25 +353,46 @@
 
     const layoutCatBtn = createCategoryTrigger("layout", "🗂️", "版面與多欄排版 / Layout & Columns");
     const feedCatBtn = createCategoryTrigger("feed", "⚡", "自動互動與廣告淨化 / Feed & Auto Controls");
-    const mediaCatBtn = createCategoryTrigger("media", "🎬", "影片音量、倍速、PiP 與播放控制 / Video & Media");
 
     const settingsBtn = document.createElement("button");
     settingsBtn.type = "button";
     settingsBtn.id = "ffe-settings-btn";
-    settingsBtn.className = "ffe-cat-btn";
-    settingsBtn.textContent = "⚙️";
-    settingsBtn.title = "進階設定（介面淨化／Reels／登入牆／外連淨化／黑名單）/ Advanced settings";
+    settingsBtn.className = "ffe-cat-btn ffe-logo-btn";
+    settingsBtn.appendChild(createBrandLogoSvg());
+    settingsBtn.title = "FB Omni Enhancer";
+    settingsBtn.setAttribute("aria-label", "FB Omni Enhancer");
+    settingsBtn.setAttribute("aria-expanded", "false");
+    settingsBtn.setAttribute("aria-controls", menu.id);
     registerEventListener(settingsBtn, "click", (e) => {
       e.stopPropagation();
-      closeAllDrawers();
-      toggleSettingsModal();
+      if (menu.hidden) toggleDrawer(resources.activeDrawer || "layout");
+      else closeAllDrawers();
     });
     resources.settingsBtn = settingsBtn;
 
-    panel.appendChild(layoutCatBtn);
-    panel.appendChild(feedCatBtn);
-    panel.appendChild(mediaCatBtn);
-    panel.appendChild(settingsBtn);
+    tabs.append(layoutCatBtn, feedCatBtn);
+    const advanced = document.createElement("button");
+    advanced.type = "button";
+    advanced.className = "ffe-brand-advanced";
+    advanced.textContent = isZh ? "⚙️ 進階設定" : "⚙️ Advanced settings";
+    registerEventListener(advanced, "click", () => {
+      closeAllDrawers();
+      toggleSettingsModal();
+    });
+    menu.append(advanced);
+    panel.append(settingsBtn, menu);
+    registerEventListener(panel, "keydown", e => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        closeAllDrawers();
+        settingsBtn.focus();
+      } else if (e.target.getAttribute("role") === "tab" && ["ArrowLeft", "ArrowRight"].includes(e.key)) {
+        e.preventDefault();
+        const cat = resources.activeDrawer === "layout" ? "feed" : "layout";
+        toggleDrawer(cat);
+        resources.drawerTriggers[cat].focus();
+      }
+    });
 
     // 僅在使用者真實點擊工具列與抽屜外部區域時才收合抽屜（徹底忽略腳本自動點擊與非人類事件；全域僅綁定一次）
     if (!outsideDrawerListenerBound) {
@@ -470,8 +411,15 @@
       registerEventListener(document, "pointerdown", handleOutsideDrawerPointer, { capture: true, passive: true });
     }
 
-    document.body.appendChild(panel);
     resources.panel = panel;
+    mountBrandPanel();
+    if (!brandMountObserver) {
+      brandMountObserver = new MutationObserver(() => {
+        if (resources.panel && !resources.panel.isConnected) mountBrandPanel();
+        else if (resources.panel?.classList.contains("ffe-brand-fallback")) mountBrandPanel();
+      });
+      brandMountObserver.observe(document.body, {childList:true, subtree:true});
+    }
     state.panelCreated = true;
     updatePadLabel();
     updateModeLabels();

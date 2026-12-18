@@ -33,6 +33,14 @@ function updateToolbarIndicators() {
   const isPhoto = kind === "photo";
   const isVideo = kind === "video" || kind === "reel";
   const isSingle = isSingleMediaView(kind);
+  for (const btn of mvState.toolbar?.querySelectorAll("[data-ffe-media-setting]") || []) {
+    const key = btn.dataset.ffeMediaSetting;
+    const active = !!state.buttons[key];
+    btn.setAttribute("aria-pressed", String(active));
+    btn.style.background = active ? "#769181" : "#F7F8FA";
+    btn.style.color = active ? "#FFFFFF" : "#2D3748";
+    btn.style.display = key === "imageLightbox" || isVideo ? "inline-flex" : "none";
+  }
 
   if (mvState.counterEl) {
     const showCounter = !isSingle && (isPhoto || kind === "video") && mvState.albumTotal > 0;
@@ -58,6 +66,27 @@ function updateToolbarIndicators() {
   if (mvState.rotateBtn) mvState.rotateBtn.style.display = isPhoto ? "inline-flex" : "none";
   if (mvState.resetBtn) mvState.resetBtn.style.display = isPhoto ? "inline-flex" : "none";
   if (mvState.vidControlsEl) mvState.vidControlsEl.style.display = isVideo ? "inline-flex" : "none";
+  if (mvState.vidPlayPauseBtn && isVideo) {
+    const v = findPrimaryNativeVideo();
+    const isPlaying = !!(v && !v.paused && !v.ended);
+    const isAtEnd = !!(v && (v.ended || (Number.isFinite(v.duration) && v.duration > 1 && v.currentTime >= v.duration - 0.5) || (typeof endedPausedVideos !== "undefined" && endedPausedVideos.has(v))));
+    if (isPlaying) {
+      mvState.vidPlayPauseBtn.textContent = isZh ? "⏸️ 暫停" : "⏸️ Pause";
+      mvState.vidPlayPauseBtn.style.background = "#F7F8FA";
+      mvState.vidPlayPauseBtn.style.color = "#2D3748";
+      mvState.vidPlayPauseBtn.style.borderColor = "#CBD5E0";
+    } else if (isAtEnd) {
+      mvState.vidPlayPauseBtn.textContent = isZh ? "🔄 重播" : "🔄 Replay";
+      mvState.vidPlayPauseBtn.style.background = "#7D9D8B";
+      mvState.vidPlayPauseBtn.style.color = "#FFFFFF";
+      mvState.vidPlayPauseBtn.style.borderColor = "#7D9D8B";
+    } else {
+      mvState.vidPlayPauseBtn.textContent = isZh ? "▶️ 播放" : "▶️ Play";
+      mvState.vidPlayPauseBtn.style.background = "#7D9D8B";
+      mvState.vidPlayPauseBtn.style.color = "#FFFFFF";
+      mvState.vidPlayPauseBtn.style.borderColor = "#7D9D8B";
+    }
+  }
   if (mvState.vidVolLabelEl) {
     mvState.vidVolLabelEl.textContent = `${Math.round(state.settings.volume * 100)}%`;
   }
@@ -72,6 +101,15 @@ function updateToolbarIndicators() {
     mvState.vidLoopBtn.style.background = loopOn ? "#7D9D8B" : "#F7F8FA";
     mvState.vidLoopBtn.style.color = loopOn ? "#FFFFFF" : "#2D3748";
     mvState.vidLoopBtn.style.borderColor = loopOn ? "#7D9D8B" : "#CBD5E0";
+  }
+  if (mvState.commentsBtn) {
+    const showComments = isPhoto || kind === "video";
+    mvState.commentsBtn.style.display = showComments ? "inline-flex" : "none";
+    const sidebarOpen = typeof isMediaCommentsSidebarOpenPref === "function" ? isMediaCommentsSidebarOpenPref() : true;
+    mvState.commentsBtn.setAttribute("aria-pressed", sidebarOpen ? "true" : "false");
+    mvState.commentsBtn.style.background = sidebarOpen ? "#7D9D8B" : "#F7F8FA";
+    mvState.commentsBtn.style.color = sidebarOpen ? "#FFFFFF" : "#2D3748";
+    mvState.commentsBtn.style.borderColor = sidebarOpen ? "#7D9D8B" : "#CBD5E0";
   }
   if (mvState.pipBtn) mvState.pipBtn.style.display = isVideo ? "inline-flex" : "none";
 }
@@ -187,6 +225,17 @@ function ensureNativeToolbarDom() {
     if (state.settings.volume > 0) unmuteVideoViaNativeButton(findPrimaryNativeVideo());
   }
 
+  const vidPlayPauseBtn = createMvButton(
+    isZh ? "▶️ 播放" : "▶️ Play",
+    isZh ? "播放／暫停／重播目前影片" : "Play / Pause / Replay current video",
+    () => {
+      if (typeof togglePrimaryNativeVideoPlayback === "function") {
+        togglePrimaryNativeVideoPlayback();
+      }
+    },
+  );
+  vidPlayPauseBtn.id = "ffe-mv-vid-play-pause";
+
   const volDownBtn = makeAdjustment("🔊−", isZh ? "降低音量" : "Volume down", () => changeVolume(-0.1));
   const volUpBtn = makeAdjustment("+", isZh ? "提高音量" : "Volume up", () => changeVolume(0.1));
   const spdDownBtn = makeAdjustment("⏩−", isZh ? "降低倍速" : "Speed down", () => adjustPlaybackSpeed(-SPEED_STEP));
@@ -207,7 +256,63 @@ function ensureNativeToolbarDom() {
     },
   );
 
-  vidControlsEl.append(volDownBtn, vidVolLabelEl, volUpBtn, spdDownBtn, vidSpeedLabelEl, spdUpBtn, vidLoopBtn);
+  // 全域開關沿用原設定鍵，與目前影片的數值調整、檢視器循環分開顯示。
+  function makeGlobalToggle(text, key, title, apply = null) {
+    const btn = createMvButton(text, title, () => {
+      state.buttons[key] = !state.buttons[key];
+      GM_setValue(key + "Enabled", state.buttons[key]);
+      apply?.();
+      syncSettingsModalValues();
+      updateToolbarIndicators();
+    });
+    btn.dataset.ffeMediaSetting = key;
+    return btn;
+  }
+  const volumeToggle = makeGlobalToggle(
+    isZh ? "🔊 統一音量" : "🔊 Global volume", "volume",
+    isZh ? "啟用／停用全域音量控制與靜音聯動" : "Toggle global volume control",
+    () => {
+      if (state.buttons.volume) refreshVideoList();
+      syncNativeMuteButton(!!state.buttons.volume);
+    },
+  );
+  const speedToggle = makeGlobalToggle(
+    isZh ? "⏩ 統一倍速" : "⏩ Global speed", "speed",
+    isZh ? "啟用／停用全域倍速控制" : "Toggle global playback speed",
+    () => applySpeedToAllVideos(),
+  );
+  const hotkeysToggle = makeGlobalToggle(
+    isZh ? "⌨️ 快捷鍵" : "⌨️ Hotkeys", "videoHotkeys",
+    isZh ? "影片快捷鍵開關（←/→ 快退快進 5 秒、[/] 倍速、P 子母畫面、F 全螢幕）" : "Toggle video hotkeys (arrows, brackets, P, F)",
+  );
+  hotkeysToggle.id = "ffe-mv-hotkeys";
+  const pauseEndToggle = makeGlobalToggle(
+    isZh ? "⏹ 播完暫停" : "⏹ Pause at end", "reelPauseOnEnd",
+    isZh ? "所有影片播完自動暫停，停用時恢復原生循環政策" : "Pause all videos at end",
+    () => {
+      for (const video of document.querySelectorAll("video")) applyReelLoopPolicyTo(video);
+    },
+  );
+  const hoverToggle = makeGlobalToggle(
+    isZh ? "🎞️ 懸停開啟" : "🎞️ Hover viewer", "imageLightbox",
+    isZh ? "啟用／停用懸停開啟媒體檢視器，觸發模式與毫秒延遲請至進階設定" : "Toggle hover viewer. Configure delay in advanced settings",
+    () => {
+      clearHoverTriggerTimer();
+      hideZoomTriggerButton();
+    },
+  );
+  vidControlsEl.append(vidPlayPauseBtn, volumeToggle, volDownBtn, vidVolLabelEl, volUpBtn, speedToggle, spdDownBtn, vidSpeedLabelEl, spdUpBtn, hotkeysToggle, pauseEndToggle, vidLoopBtn);
+
+  const commentsBtn = createMvButton(
+    isZh ? "💬 留言" : "💬 Comments",
+    isZh ? "開關右側留言側邊欄（與 Reel 同步）" : "Toggle comments sidebar (synced with Reels)",
+    () => {
+      if (typeof toggleMediaCommentsSidebar === "function") {
+        toggleMediaCommentsSidebar();
+      }
+    },
+  );
+  commentsBtn.id = "ffe-mv-comments-btn";
 
   const pipBtn = createMvButton(
     isZh ? "🖼️ 子母畫面" : "🖼️ PiP",
@@ -231,7 +336,7 @@ function ensureNativeToolbarDom() {
     () => closeNativeMediaViewer(),
   );
 
-  bar.append(counterEl, autoPlayBtn, secBtn, scaleEl, rotateBtn, resetBtn, vidControlsEl, pipBtn, downloadBtn, closeBtn);
+  bar.append(counterEl, autoPlayBtn, secBtn, scaleEl, rotateBtn, resetBtn, vidControlsEl, hoverToggle, commentsBtn, pipBtn, downloadBtn, closeBtn);
   document.body.appendChild(bar);
 
   // 圖片／影片中央下方導覽列（將左右兩側 < / > 移至中央下方）
@@ -280,9 +385,11 @@ function ensureNativeToolbarDom() {
   mvState.rotateBtn = rotateBtn;
   mvState.resetBtn = resetBtn;
   mvState.vidControlsEl = vidControlsEl;
+  mvState.vidPlayPauseBtn = vidPlayPauseBtn;
   mvState.vidVolLabelEl = vidVolLabelEl;
   mvState.vidSpeedLabelEl = vidSpeedLabelEl;
   mvState.vidLoopBtn = vidLoopBtn;
+  mvState.commentsBtn = commentsBtn;
   mvState.pipBtn = pipBtn;
   mvState.downloadBtn = downloadBtn;
   mvState.closeBtn = closeBtn;

@@ -1,4 +1,35 @@
 let playbackGeneration = 0;
+const userPausedGuard = new WeakMap();
+
+function findNativePausePlayButton(video, wantPause) {
+  if (!video || !video.isConnected) return null;
+  const vr = video.getBoundingClientRect();
+  const labels = wantPause
+    ? /^(?:暫停|暂停|Pause|暫停影片|暂停视频|Pause video)$/i
+    : /^(?:播放|Play|播放影片|播放视频|Play video)$/i;
+  let root = video.parentElement;
+  for (let d = 0; d < 8 && root && root !== document.body; d++, root = root.parentElement) {
+    if (root.matches('[role="feed"], [role="main"]')) break;
+    const btns = root.querySelectorAll('[role="button"][aria-label], button[aria-label]');
+    for (let i = 0; i < btns.length; i++) {
+      const btn = btns[i];
+      if (!btn.isConnected || btn.closest("#ffe-mv-toolbar, #ffe-mv-bottom-nav, [data-ffe-ui]")) continue;
+      const aria = (btn.getAttribute("aria-label") || "").trim();
+      if (!labels.test(aria)) continue;
+      const br = btn.getBoundingClientRect();
+      if (br.width >= 16 && br.height >= 16 && br.right >= vr.left - 40 && br.left <= vr.right + 40 && br.bottom >= vr.top - 40 && br.top <= vr.bottom + 80) {
+        return btn;
+      }
+    }
+  }
+  return null;
+}
+
+function isUserPauseGuarded(v) {
+  if (!v) return false;
+  const until = userPausedGuard.get(v) || 0;
+  return until > 0 && performance.now() < until;
+}
 function ensureNativeVideoAutoPlay(attempt = 0, generation = playbackGeneration) {
   if (isSingleMediaView() || generation !== playbackGeneration || !state.isActivePage || isDocumentTrulyHidden()) return;
   const kind = getNativeMediaRouteKind();
@@ -66,6 +97,99 @@ function ensureNativeVideoAutoPlay(attempt = 0, generation = playbackGeneration)
       }
     }, 420);
   }
+}
+
+function togglePrimaryNativeVideoPlayback() {
+  const kind = getNativeMediaRouteKind();
+  if (kind !== "video" && kind !== "reel") return false;
+  if (typeof invalidatePrimaryMediaCache === "function") invalidatePrimaryMediaCache();
+  const v = findPrimaryNativeVideo();
+  if (!v || !v.isConnected) return false;
+  if (!v.paused && !v.ended) {
+    // 立即中止任何殘留的自動播放重試，並啟動 700ms 防 FB 自動播回彈護盾
+    playbackGeneration++;
+    userPausedGuard.set(v, performance.now() + 700);
+    const nativePauseBtn = findNativePausePlayButton(v, true);
+    if (nativePauseBtn) {
+      try {
+        nativePauseBtn.click();
+      } catch { }
+    }
+    if (!v.paused) {
+      try {
+        v.pause();
+      } catch { }
+    }
+    setTimeout(() => {
+      if (v.isConnected && isUserPauseGuarded(v) && !v.paused) {
+        try {
+          v.pause();
+        } catch { }
+        updateToolbarIndicators();
+      }
+    }, 80);
+    updateToolbarIndicators();
+    return true;
+  }
+  // 續播或播畢重播：解除防回彈暫停鎖與防循環結尾暫停鎖定
+  userPausedGuard.delete(v);
+  if (typeof endedPausedVideos !== "undefined") endedPausedVideos.delete(v);
+  if (typeof reelPausedAtEnd !== "undefined") reelPausedAtEnd.delete(v);
+  const atEnd = v.ended || (Number.isFinite(v.duration) && v.duration > 1 && v.currentTime >= v.duration - 0.5);
+  if (atEnd) {
+    try {
+      v.currentTime = 0;
+    } catch { }
+  }
+  if (state.buttons.volume) {
+    if (typeof applyVolumeTo === "function") applyVolumeTo(v);
+    if (state.settings.volume > 0 && typeof unmuteVideoViaNativeButton === "function") {
+      unmuteVideoViaNativeButton(v);
+    }
+  }
+  if (state.buttons.speed && typeof applySpeedTo === "function") applySpeedTo(v);
+  const nativePlayBtn = !atEnd ? findNativePausePlayButton(v, false) : null;
+  if (nativePlayBtn) {
+    try {
+      nativePlayBtn.click();
+    } catch { }
+  }
+  if (v.paused) {
+    try {
+      const p = v.play();
+      if (p && typeof p.catch === "function") {
+        p.catch((error) => {
+          if (error && error.name === "NotAllowedError" && v.paused && v.isConnected) {
+            try {
+              v.muted = true;
+              const p2 = v.play();
+              if (p2 && typeof p2.catch === "function") p2.catch(() => { });
+            } catch { }
+          }
+        });
+      }
+    } catch { }
+  }
+  updateToolbarIndicators();
+  return true;
+}
+
+function handleToolbarVideoStateEvent(e) {
+  const kind = getNativeMediaRouteKind();
+  if (kind !== "video" && kind !== "reel") return;
+  const v = e && e.target;
+  if (!v || v.tagName !== "VIDEO") return;
+  // 若在使用者按下暫停後的防回彈視窗內，FB React 試圖自動重播，立即攔截壓回暫停
+  if (e.type === "play" && isUserPauseGuarded(v)) {
+    try {
+      v.pause();
+    } catch { }
+    updateToolbarIndicators();
+    return;
+  }
+  const primary = findPrimaryNativeVideo();
+  if (primary && v !== primary) return;
+  updateToolbarIndicators();
 }
 
 function isNativeVideoAutoControlActive(v) {
@@ -204,7 +328,7 @@ function scheduleViewerLayout() {
     mvState.layoutFrame = 0;
     const kind = getNativeMediaRouteKind();
     if (!kind || !state.isActivePage || isDocumentTrulyHidden()) return;
-    if (!state.buttons.reelsAutoOpenComments) syncMediaCommentsSidebarVisibility(kind);
+    if (!isMediaCommentsSidebarOpenPref()) syncMediaCommentsSidebarVisibility(kind);
     recenterViewerChrome(kind);
   });
 }
@@ -289,6 +413,20 @@ function syncNativeMediaViewerToolbar() {
     playbackGeneration++;
     clearViewerTransitions();
     if (kind) syncAlbumPageCounter();
+    // 自動輪播切頁完成後即時偵測是否由最後一頁循環繞回前面頁碼（避免重播第 1、2 頁），正常前進則交由下方圖片載入完成後完整停留 2秒／5秒
+    if (kind && mvState.photoAutoActive && mvState.slideCheckTimer) {
+      const prevIdx = mvState.pendingAdvancePrevIndex;
+      const seenSet = mvState.pendingAdvanceSeen;
+      const curKey = extractMediaKeyFromHref(href);
+      const wrapped = prevIdx > 0 && mvState.albumIndex > 0 && mvState.albumIndex < prevIdx;
+      const movedForward = prevIdx > 0 && mvState.albumIndex > prevIdx;
+      clearSlideCheckTimer();
+      if (wrapped || (!movedForward && curKey && seenSet && seenSet.has(curKey))) {
+        exitSlideshowAtEnd();
+        return;
+      }
+      if (curKey) mvState.slideshowVisitedKeys.add(curKey);
+    }
     if (isSingleMediaView(kind) && mvState.bottomNavEl) mvState.bottomNavEl.style.display = "none";
     handleMediaViewerScroll();
     mvState.lastRouteHref = href;
@@ -323,6 +461,7 @@ function syncNativeMediaViewerToolbar() {
     }
   }
   if (!kind || !state.isActivePage) {
+    document.documentElement?.removeAttribute("data-ffe-media-view");
     stopRecenterWatcher();
     restoreHiddenMediaCommentsPanels();
     if (mvState.toolbar) mvState.toolbar.style.display = "none";
@@ -346,16 +485,64 @@ function syncNativeMediaViewerToolbar() {
   }
 }
 
+function isWheelOverCommentsSidebar(e) {
+  const t = e.target;
+  if (t && t.closest) {
+    if (t.closest('[role="complementary"], [role="textbox"], [contenteditable="true"], #ffe-mv-toolbar, #ffe-mv-bottom-nav, .ww-rail, .ffe-drawer, #ffe-settings-modal')) {
+      return true;
+    }
+  }
+  const sidebar = typeof findRightMediaCommentsSidebar === "function" ? findRightMediaCommentsSidebar() : null;
+  if (sidebar && sidebar.isConnected && sidebar.getAttribute("data-ffe-media-comments-hidden") !== "1") {
+    if (t && sidebar.contains(t)) return true;
+    try {
+      const sr = sidebar.getBoundingClientRect();
+      if (sr.width > 40 && sr.height > 40 && e.clientX >= sr.left && e.clientX <= sr.right && e.clientY >= sr.top && e.clientY <= sr.bottom) {
+        return true;
+      }
+    } catch { }
+  }
+  return false;
+}
+
 function handleMediaViewerWheel(e) {
-  if (!state.isActivePage || getNativeMediaRouteKind() !== "photo") return;
-  const img = findPrimaryNativePhoto();
-  if (!img) return;
-  const r = img.getBoundingClientRect();
-  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+  if (!state.isActivePage) return;
+  const kind = getNativeMediaRouteKind();
+  if (kind !== "photo" && kind !== "video") return;
+  if (isWheelOverCommentsSidebar(e)) return;
+
+  const media = kind === "photo" ? findPrimaryNativePhoto() : findPrimaryNativeVideo();
+  let insideMedia = false;
+  if (media && media.isConnected) {
+    const r = media.getBoundingClientRect();
+    insideMedia = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  }
+
+  if (insideMedia) {
+    if (kind === "photo") {
+      e.preventDefault();
+      e.stopPropagation();
+      const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+      zoomNativePhotoBy(factor);
+    }
+    return;
+  }
+
+  // Photo / Video 模式：滑鼠在圖影物件外（非留言側邊欄）滾輪觸發上一頁／下一頁
+  if (!Number.isFinite(e.deltaY) || Math.abs(e.deltaY) < 4) return;
+  const dir = e.deltaY > 0 ? "next" : "prev";
+  if (!findNativeNavButton(dir)) return;
   e.preventDefault();
   e.stopPropagation();
-  const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
-  zoomNativePhotoBy(factor);
+  const now = performance.now();
+  if (now - mvState.lastWheelNavAt < 280) return;
+  mvState.lastWheelNavAt = now;
+  if (dir === "next") {
+    clearEndExitTimer();
+    clickNativeNextMediaButton();
+  } else {
+    clickNativePrevMediaButton();
+  }
 }
 
 function handleMediaViewerPointerDown(e) {

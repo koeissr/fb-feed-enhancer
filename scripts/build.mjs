@@ -32,7 +32,9 @@ const MODULE_ORDER = [
   "modules/comments_control.js",
   "modules/feed_observer.js",
   "modules/video_volume.js",
+  "modules/auto_like.js",
   "modules/feed_actions.js",
+  "modules/feed_hover_actions.js",
   "modules/feed_engine.js",
   "modules/styles_layout.js",
   "ui/settings_modal.js",
@@ -53,7 +55,9 @@ function build() {
     if (!fs.existsSync(abs)) {
       throw new Error(`Missing module file: ${abs}`);
     }
-    const content = fs.readFileSync(abs, "utf8").replace(/\r\n/g, "\n").trimEnd();
+    const content = fs.readFileSync(abs, "utf8").replace(/\r\n/g, "\n").trimEnd()
+      .replaceAll("__FFE_BRAND_LOGO_DATA_URL__", "data:image/png;base64," +
+        fs.readFileSync(path.join(ROOT, "assets", "brand-logo.png")).toString("base64"));
     chunks.push(`  /* === MODULE: src/${rel} === */\n${content}`);
   }
 
